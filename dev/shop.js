@@ -1,0 +1,16 @@
+// Opens the first showcase like a visitor, on a desktop and a phone, and checks every piece.
+const {chromium,devices}=require('playwright'),serve=require('./serve.js'),fs=require('fs');(async()=>{const s=await serve(__dirname+'/../web');const out=__dirname+'/t_shop';fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
+const run=async(name,opt)=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await(await b.newContext(opt)).newPage();const bad=[];p.on('pageerror',e=>bad.push('ERR '+e.message));p.on('response',r=>r.status()>=400&&bad.push(r.status()+' '+r.url()));
+await p.goto(`http://127.0.0.1:${s.address().port}/index.html`);await p.waitForFunction('window.studio',null,{timeout:50000});
+await p.evaluate(()=>{window.requestAnimationFrame=()=>0;window.run=n=>{for(let i=0;i<n;i++)studio.update(1/30);studio.render()};const q=studio.places[3];Object.assign(studio.me,{x:q.x,d:q.d,yaw:q.yaw,pitch:q.pitch});run(2)});
+const shot=f=>p.screenshot({path:`${out}/${name}-${f}.png`,scale:'css'});await shot('0tag');
+await p.click('#tag');await p.evaluate(()=>run(400));await p.waitForTimeout(150);await p.evaluate(()=>run(90));await shot('1list');
+const rows=await p.$$eval('#shop .row',r=>r.map(x=>x.dataset.id));const res=[];
+// tap each marker in the 3D view
+for(let i=0;i<rows.length;i++){const m=await p.evaluate(i=>{const a=document.querySelectorAll('#marks i')[i].getBoundingClientRect();return [a.x+a.width/2,a.y+a.height/2]},i);await p.mouse.click(...m);await p.evaluate(()=>run(90));
+ const h=await p.evaluate(()=>[studio.shop.item?.id,document.querySelector('#shop .buy')?.href,document.querySelector('#marks i.on')&&!document.querySelector('#marks i.on').hidden]);if(h[0]!==rows[i]||!h[2])bad.push(`marker ${rows[i]} opened ${h}`);res.push(h[1]);if([1,8].includes(i)){await p.waitForTimeout(150);await shot('2item'+i)}
+ await p.keyboard.press('Escape');await p.evaluate(()=>run(90))}
+for(const id of rows){await p.click(`.row[data-id="${id}"]`);if(await p.evaluate(()=>studio.shop.item?.id)!==id)bad.push('row '+id);const n=await p.$$eval('#shop .thumbs button',b=>b.length);await p.click(`#shop .thumbs button:nth-child(${n})`);await p.waitForFunction(()=>{const i=document.querySelector('#shop .big');return i.complete&&i.naturalWidth>0});await p.click('#shop .back')}
+await p.click('#shopclose');await p.evaluate(()=>run(90));const end=await p.evaluate(()=>[studio.shop.kase,document.getElementById('shop').hidden,document.querySelectorAll('#marks i').length]);await shot('3closed');
+console.log(name,JSON.stringify({pieces:rows.length,bad,end,links:name=='desk'?res:undefined},null,1));await b.close()};
+await Promise.all([run('desk',{viewport:{width:1100,height:680}}),run('phone',devices['iPhone 13'])]);s.close()})()

@@ -14,6 +14,7 @@ then visit http://localhost:8000. Opening `index.html` directly from disk does n
 
 - `web/index.html`, `web/app.js`: the page, walking, looking, route finding and the guided tour
 - `web/scene.js`: the room, furniture and jewellery cases. Units are metres, estimated from the video
+- `web/products.js`: the pieces in each showcase, with prices, text and links to the store. `web/shop.js` shows them, `web/shop` holds the store photos
 - `web/tex`: pictures taken from the video (cases, stone, floor, sign)
 - `web/light.json`: precomputed lighting, one colour per vertex, loaded by `web/light.js`
 - `web/lib`: three.js (MIT licence, included)
@@ -31,4 +32,5 @@ Labels and notes are plain text in `web/scene.js` and `web/app.js`, and can be e
 ## Tests
 
     node dev/test.js logic   # every route between stops, every case reachable
+    node dev/shop.js         # every piece opens from the list and from the case
     node dev/walk.js         # random walking never crosses a wall, and the full tour

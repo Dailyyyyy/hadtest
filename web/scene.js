@@ -203,7 +203,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   kase('D1', 1.06, 1.0, DW, .48, .71, [0, 1], 1, 'Pendants and studs');
   kase('L1', -1.18, 1.0, -3.52, .5, .74, [1, .018], 0, 'Beaded necklaces'); kase('L2', -1.19, .98, -2.78, .44, .8, [1, .018], 1, 'Cups and rings');
   kase('P1', -.66, .99, -1.957, .54, .7, [.28, -.93], 0, 'Silver cups'); kase('P2', -.296, .97, -1.2, .44, .78, [1, .041], 1, 'Necklaces and hoops');
-  kase('W3', wx2(.02), .98, .02, .52, .74, nB, 1, 'Long pendants'); kase('W2', wx2(.8), .98, .8, .52, .72, nB, 1, 'Pendants and rings'); kase('W1', wx2(1.55), .77, 1.55, .35, .98, nB, 1, 'Pendants and earrings');
+  kase('W3', wx2(.02), .98, .02, .52, .74, nB, 1, 'Long pendants'); kase('W2', wx2(.8), .98, .8, .52, .72, nB, 1, 'Pendants and rings'); kase('W1', wx2(1.55), .77, 1.55, .35, .98, nB, 1, 'Rings, bracelets and necklaces');
 
   // ---------- floor lights ----------
   export_lights: for (const [x, d] of [[.23, -3.0], [-.62, -3.3], [.23, -1.33], [.94, -1.32], [.02, .42], [1.02, 1.1], [.98, 2.25], [1.1, 3.98], [-.42, 3.95], [.2, 2.0]]) {
