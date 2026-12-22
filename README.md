@@ -1,0 +1,34 @@
+# Hadaya studio walkthrough
+
+A first-person 3D walk around the Hadaya studio, built from a one-minute phone video.
+
+## Run it
+
+Serve the `web` folder and open it in a browser:
+
+    python3 -m http.server -d web 8000
+
+then visit http://localhost:8000. Opening `index.html` directly from disk does not work, because browsers block modules on `file://`.
+
+## What is where
+
+- `web/index.html`, `web/app.js`: the page, walking, looking, route finding and the guided tour
+- `web/scene.js`: the room, furniture and jewellery cases. Units are metres, estimated from the video
+- `web/tex`: pictures taken from the video (cases, stone, floor, sign)
+- `web/light.json`: precomputed lighting, one colour per vertex, loaded by `web/light.js`
+- `web/lib`: three.js (MIT licence, included)
+- `dev`: lighting and test tools, which need Node with Playwright, ffmpeg, and Python with numpy. `dev/bvh.module.js` is three-mesh-bvh by Garrett Johnson (MIT)
+- `dev/textures`: the scripts that cut the textures out of video frames, kept for reference. The frames are not in this repository
+
+## Changing the room
+
+The lighting file matches the scene vertex by vertex. After adding, moving or removing anything in `web/scene.js`, rebuild it:
+
+    node dev/bake.js 32 2 && python3 dev/encode.py
+
+Labels and notes are plain text in `web/scene.js` and `web/app.js`, and can be edited without rebuilding.
+
+## Tests
+
+    node dev/test.js logic   # every route between stops, every case reachable
+    node dev/walk.js         # random walking never crosses a wall, and the full tour
