@@ -13,7 +13,7 @@ head = f'<title>Hadaya studio walkthrough</title>\n<meta name="description" cont
 if os.environ['ADDR']: head += f'\n<meta property="og:image" content="{addr}/thumb.jpg">'
 s, n = re.subn(r'<title>.*?</title><link rel="artifact-thumbnail"[^>]*>\n<meta name="claude:search"[^>]*>', lambda m: head, s, flags=re.S); assert n == 1
 open(p, 'w').write(s)
-open('dist/tour/_headers', 'w').write('/videos/*\n  Cache-Control: public, max-age=604800\n/tex/*\n  Cache-Control: public, max-age=604800\n/book/art/*\n  Cache-Control: public, max-age=604800\n')
+open('dist/tour/_headers', 'w').write('/videos/*\n  Cache-Control: public, max-age=604800\n/tex/*\n  Cache-Control: public, max-age=604800\n/book/art/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Robots-Tag: noindex, nofollow\n')
 open('dist/embed.html', 'w').write(open('dev/embed.html').read().replace('TOUR_ADDRESS', addr))
 big = [(f, os.path.getsize(os.path.join(r, f))) for r, _, fs in os.walk('dist/tour') for f in fs if os.path.getsize(os.path.join(r, f)) > 25 * 2**20]
 print('files:', sum(len(fs) for _, _, fs in os.walk('dist/tour')), 'over 25 MiB:', big)

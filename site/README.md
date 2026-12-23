@@ -7,11 +7,12 @@ A finished static website. There is nothing to build or install, and it needs no
 
 ## 1. Host `tour/`
 
+Production is connected to Cloudflare Pages at https://hadaya-studio-tour-git.pages.dev/ (branch `claude/sleepy-cori-gl860p`, static output `site/tour`, no build command). Push the updated finished package to this branch to redeploy. The Shopify page at https://hadayajewelry.com/pages/studio-tour should use the matching embed; keep it out of navigation until the owner approves. The tour host uses a noindex header during this link-only review.
+
 Any static web host over https will do. Agree the host and the address with the owner first.
 
 - It cannot live in the Shopify theme or Shopify Files: the tour needs its folders of modules and data kept together at their relative paths. Host it separately and embed it.
 - Cloudflare Pages fits: every file is under its 25 MiB limit. On Netlify's free plan the monthly traffic allowance is small for this much video.
-- Cloudflare Pages connected to this repository: no framework, empty build command, build output directory `site/tour`. It then updates by itself at every push to the branch.
 - The host must not send `X-Frame-Options` or a `frame-ancestors` rule that shuts out the store's address.
 - It should answer range requests (206) for `.mp4`. Safari wants them. Without them the tour downloads a whole video before playing it, so long ones start late. Check with:
   `curl -s -o /dev/null -D - -H "Range: bytes=0-99" https://ADDRESS/videos/01.mp4`

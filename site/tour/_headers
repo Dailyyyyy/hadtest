@@ -4,3 +4,5 @@
   Cache-Control: public, max-age=604800
 /book/art/*
   Cache-Control: public, max-age=604800
+/*
+  X-Robots-Tag: noindex, nofollow
