@@ -99,7 +99,7 @@ function mark(p) { [...nav.children].forEach((b, i) => { const on = places[i] ==
 let noteT = 0; function say(t, d = 4.5) { $('note').textContent = t; $('note').classList.toggle('on', !!t); noteT = d; }
 
 function go(p) {
-  shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
+  closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
   $('hint').classList.add('off'); mark(places.find(q => q.name === p.name) || null); if (p.note) say(p.note);
   if (still) { me.x = p.x; me.d = p.d; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
   sitAt = EYE; auto = { path: route(p.x, p.d), yaw: p.yaw, pitch: p.pitch, eye: p.eye || EYE, v: 0, done: p.done };
@@ -111,27 +111,29 @@ $('tour').onclick = () => { if (touring) { stopTour(); auto = null; } else start
 
 // ---------- input ----------
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
-const takeOver = () => { auto = null; shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
-addEventListener('keydown', e => { const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.closest && e.target.closest('#shop')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
+const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
+addEventListener('keydown', e => { const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeArt(); });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
 canvasEl.addEventListener('pointermove', e => {
-  if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') hover(e); return; }
+  if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') { mouse = { clientX: e.clientX, clientY: e.clientY }; hover(); } return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
 });
 const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.moved <= 6 && e.type === 'pointerup'; drag = null; if (tap) click(e); };
 canvasEl.addEventListener('pointerup', up); canvasEl.addEventListener('pointercancel', up);
-canvasEl.addEventListener('wheel', e => { e.preventDefault(); cam.fov = clamp(cam.fov + e.deltaY * .03, 32, 78); cam.updateProjectionMatrix(); }, { passive: false });
+canvasEl.addEventListener('pointerleave', () => { mouse = null; hover(); });
+canvasEl.addEventListener('wheel', e => { e.preventDefault(); if (focus) focus.held = true; cam.fov = clamp(cam.fov + e.deltaY * .03, focus ? 14 : 32, 78); cam.updateProjectionMatrix(); }, { passive: false });
 
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function pick(e) {
   const r = canvasEl.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, cam);
   const o = ray.ray.origin, d = ray.ray.direction; let best = null, bt = 1e9;
-  for (const c of S.cases) { // jewellery cases
-    const n = new THREE.Vector3(c.n[0], 0, -c.n[1]), p = V(...c.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt) continue;
-    const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < c.hh / 2 && Math.hypot(h.x, h.z) < c.w / 2 + .02 && sees(o, p, t)) { best = { kase: c, uv: caseUV(c, h) }; bt = t; }
+  for (const c of [...S.cases, ...S.arts]) { // jewellery cases and the captioned art
+    const n = new THREE.Vector3(c.n[0], 0, -c.n[1]), p = V(...c.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt || (c.from && t > 5)) continue;
+    const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < c.hh / 2 && Math.hypot(h.x, h.z) < c.w / 2 + .02 && sees(o, p, t)) { best = c.from ? { art: c } : { kase: c, uv: caseUV(c, h) }; bt = t; }
   }
   if (d.y < -.01) { const t = -o.y / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
   return best;
@@ -149,23 +151,62 @@ const shop = createShop({
   onClose: () => { focus = null; unzoom = true; },
 });
 $('tag').addEventListener('visit', e => { stopTour(); go(places.find(p => p.kase === e.detail)); });
+// ---------- the carvings and the painting: a small magnifier on each, a close view with a caption ----------
+const badges = S.arts.map(a => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'badge'; b.id = 'see-' + a.id; b.hidden = true; b.setAttribute('aria-label', `Look closer: ${a.title}${a.by && ' ' + a.by}`);
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7v6M7 10h6"/></svg>';
+  b.onclick = () => viewArt(a); $('stage').insertBefore(b, $('cap')); return { a, b };
+});
+function viewArt(a) {
+  if (touring) stopTour(); const q = pos(nearest(...a.from));
+  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2]), done: () => { focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
+}
+function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement); focus = null; unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
+$('capclose').onclick = closeArt;
+function showBadges() {
+  for (const { a, b } of badges) {
+    const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
+    if (!focus && !touring && !auto && l < 3.4 && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
+    b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
+  }
+}
+
+// ---------- a quiet arrow on the floor under the pointer, showing that you can walk there ----------
+let mouse = null, spot = null, flash = 0, tick = 0;
+const arrow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), path = () => { g.beginPath(); [[128, 28], [226, 142], [156, 122], [156, 226], [100, 226], [100, 122], [30, 142]].forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); };
+  g.lineJoin = 'round'; path(); g.strokeStyle = 'rgba(44,34,27,.42)'; g.lineWidth = 27; g.stroke(); path(); g.fillStyle = 'rgba(255,250,240,.24)'; g.fill(); g.strokeStyle = '#fffaf0'; g.lineWidth = 14; g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); return m;
+})();
+function aim(f) { const dx = f.x - me.x, dd = f.d - me.d, k = clamp(.2 + .07 * Math.hypot(dx, dd), .28, .7); arrow.position.copy(V(f.x, f.d < -4.95 ? -.028 : .012, f.d)); arrow.rotation.set(-Math.PI / 2, -Math.atan2(dx, dd), 0); arrow.scale.set(k, k * 1.75, 1); } // drawn long, because it is seen at a slant
+const walkable = f => { const p = pos(nearest(f.x, f.d)); return Math.hypot(p.x - f.x, p.d - f.d) < .22; };
+function glowArrow(dt) {
+  if (mouse && !drag && !auto && ++tick % 8 === 0) hover();           // the view can move under a resting pointer
+  flash = Math.max(0, flash - dt / 1.1); const on = spot && !auto && !drag && !focus && !touring, want = Math.max(on ? .85 : 0, Math.min(1, flash * 1.6)), m = arrow.material;
+  m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
+}
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
-  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
-  const tall = focus.item ? .3 : c.hh * 1.12, wide = focus.item ? .26 : c.w * 1.25, f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
+  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
+  const tall = focus.item ? .3 : c.hh * (focus.art ? 1.45 : 1.12), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); if (focus?.art) return shop.tag(null); if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }
-function hover(e) { const h = grid && pick(e); canvasEl.style.cursor = h ? h.kase ? 'zoom-in' : 'pointer' : 'grab'; }
+function hover() {
+  const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
+  canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase ? 'zoom-in' : 'pointer';
+}
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
-  if (focus && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
+  if (h.art) return focus?.art === h.art ? closeArt() : viewArt(h.art);
+  if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
   if (h.kase) { const c = h.kase, k = innerWidth < innerHeight ? 1.05 : .95, x = c.at[0] + c.n[0] * k, d = c.at[2] + c.n[1] * k, q = pos(nearest(x, d)); go({ ...at('', q.x, q.d, c.at[0], c.at[1], c.at[2], c.label) }); }
-  else go({ x: h.floor.x, d: h.floor.d });
+  else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d }); aim(f); flash = 1; }
 }
 // thumb stick for touch screens
 const pad = $('pad'), knob = $('knob'); let pid = null;
@@ -200,11 +241,11 @@ function update(dt) {
   { const near = auto ? auto.path.length < 2 && (!auto.path[0] || Math.hypot(auto.path[0].x - me.x, auto.path[0].d - me.d) < .7) : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
   if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
-  const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near ? 1 : 0;
+  const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near && !focus?.art?.door ? 1 : 0; // shut it while a carving is viewed, or it would cover one
   S.door.open += clamp(S.door.target - S.door.open, -dt * 1.1, dt * 1.1); const o = S.door.open; S.door.group.rotation.y = 1.62 * o * o * (3 - 2 * o);
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay();
+  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt);
 }
 let last = 0;
 function frame(t) {
@@ -216,5 +257,5 @@ function frame(t) {
 const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); mergeStatic(S.root, S.door.group); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { arrow, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

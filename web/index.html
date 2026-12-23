@@ -30,6 +30,10 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #marks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff}#marks i.dim{opacity:0}
 #marks i.on{left:-34px;top:-34px;width:68px;height:68px;background:none;border-width:3px}
 #tag{position:absolute;left:0;top:0;background:var(--red);color:#fff}#tag:hover{background:#7d0d27}
+#stage .badge{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
+.badge svg{box-sizing:content-box;padding:7px;border-radius:50%;background:rgba(239,227,208,.9);transition:background .2s}.badge:hover svg{background:#fff}
+#cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 20px;border-radius:6px;background:var(--plaster)}
+#cap p{margin:0}#cap b,#cap span{display:block}#cap b{font-size:18px}#cap span{font-weight:500}#cap button{background:var(--ink);color:#fff}#cap button:hover{background:#4a3a2f}#stage:has(#cap:not([hidden])) #pad,#stage:has(#cap:not([hidden])) #hint{display:none}
 #shop{flex:0 0 372px;min-height:0;background:#fffaf2;position:relative;display:flex}#shopbody{flex:1;min-width:0;overflow-y:auto;padding:20px 20px 28px;overscroll-behavior:contain}
 #shopclose{position:absolute;right:10px;top:10px;z-index:1;background:var(--plaster)}
 #shop h2{margin:0 84px 6px 0;font-size:24px;line-height:1.2;outline:0;text-wrap:balance}#shop h3{margin:20px 0 4px;font-size:16px}#shop p{margin:0 0 12px;font-weight:500}#shop ul{list-style:none;margin:0;padding:0}
@@ -53,6 +57,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <p id="hint">Drag to look. Click the floor or a jewellery case to walk there, or use the arrow keys.</p>
 <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
 <div id="marks" aria-hidden="true"></div>
+<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capclose" type="button">Close</button></div>
 <button id="tag" type="button" hidden>View the pieces</button>
 </div>
 <aside id="shop" aria-label="Pieces in this showcase" hidden><button id="shopclose" type="button" aria-label="Close">Close</button><div id="shopbody"></div></aside>

@@ -393,5 +393,12 @@ export function buildStudio({ loadTex, onMirror = true }) {
   box(X0 + .3, 0, 3.85, .24, .8, .22, black, { r: .02 }); { cyl(.2, .2, .03, M2(0xc3c8c8), V(-2.1, .5, 3.35)); cyl(.03, .03, .5, black, V(-2.1, .25, 3.35)); box(-2.28, .55, 3.35, .05, .42, .38, black, { r: .02 }); }
   for (const [x, d] of [[-2.5, 4.1], [-4.0, 4.1]]) { const o = add(new THREE.PlaneGeometry(.9, .16), glow(0xf1f6ff, 15), V(x, 2.9, d)); o.rotation.x = PI / 2; }
 
-  return { root, solids, cases, door, updaters, stops: null };
+  { const m = new THREE.MeshBasicMaterial({ color: 0x7d7264 }); m.userData.thin = 1; const o = add(new THREE.BoxGeometry(D.x1 - D.x0 + .06, .06, .05), m, V((D.x0 + D.x1) / 2, -.032, -4.96)); o.userData.thin = 1; } // door sill
+  // pieces to look at closely, with a caption. `door` marks the ones the open front door would cover
+  const arts = [
+    { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05], door: 1 },
+    { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], door: 1 },
+    { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1] },
+  ];
+  return { root, solids, cases, arts, door, updaters, stops: null };
 }
