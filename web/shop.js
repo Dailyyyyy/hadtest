@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 export { SHOWCASES };
 export const spots = p => Array.isArray(p.at[0]) ? p.at : [p.at];
-const photo = (p, i) => `shop/${p.pictures || p.id}-${i}.jpg`;
+const photo = (p, i) => `shop/${p.store || p.id}-${i}.jpg`;
 
 export function createShop({ onOpen, onPick, onClose }) {
   const panel = $('shop'), body = $('shopbody'), marks = $('marks'), tag = $('tag');
@@ -17,7 +17,7 @@ export function createShop({ onOpen, onPick, onClose }) {
     for (const g of c.groups) {
       const ul = el('ul'); body.append(el('h3', { textContent: g }), ul);
       for (const p of c.items.filter(p => p.group === g)) {
-        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p) }, el('img', { src: photo(p, 1), alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: p.offline ? 'Not online' : '$' + p.price }));
+        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p) }, el('img', { src: photo(p, 1), alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: p.price ? '$' + p.price : '' }));
         b.dataset.id = p.id; if (p.id === focusId) back = b; ul.append(el('li', {}, b));
       }
     }
@@ -25,13 +25,12 @@ export function createShop({ onOpen, onPick, onClose }) {
   }
   function pick(p) {
     item = p; body.textContent = '';
-    const big = el('img', { className: 'big', src: photo(p, 1), alt: p.offline ? 'The Domed Heart in a larger size' : p.name + ', photo 1', width: 555, height: 540 }), thumbs = el('div', { className: 'thumbs' });
+    const big = el('img', { className: 'big', src: photo(p, 1), alt: p.note ? 'The Domed Heart in a larger size' : p.name + ', photo 1', width: 555, height: 540 }), thumbs = el('div', { className: 'thumbs' });
     for (let i = 1; i <= p.photos; i++) { const b = el('button', { type: 'button', onclick: () => { big.src = photo(p, i); big.alt = `${p.name}, photo ${i}`; [...thumbs.children].forEach(t => t.setAttribute('aria-pressed', t === b)); } }, el('img', { src: photo(p, i), alt: `Photo ${i}`, width: 64, height: 62 })); b.setAttribute('aria-pressed', i === 1); thumbs.append(b); }
     const h = el('h2', { textContent: p.name, tabIndex: -1 });
-    body.append(el('button', { type: 'button', className: 'back', textContent: 'All pieces in this case', onclick: () => list(p.id) }), h, el('p', { className: 'amount', textContent: p.offline ? 'Not available online' : `$${p.price}` }), big, ...(p.photos > 1 ? [thumbs] : []), el('p', { textContent: p.text }));
+    body.append(el('button', { type: 'button', className: 'back', textContent: 'All pieces in this case', onclick: () => list(p.id) }), h, ...(p.price ? [el('p', { className: 'amount', textContent: `$${p.price}` })] : []), big, ...(p.photos > 1 ? [thumbs] : []), el('p', { textContent: p.text }));
     if (p.here) body.append(el('p', {}, el('b', { textContent: 'In this case: ' }), p.here));
-    if (p.offline) body.append(el('p', { className: 'fine', textContent: p.offline }));
-    else body.append(el('a', { className: 'buy', href: STORE + p.id, target: '_blank', rel: 'noopener', textContent: 'Choose options on hadayajewelry.com' }), el('p', { className: 'fine', textContent: `Store price in US dollars on ${asOf}. Your price depends on the options you choose.` }));
+    body.append(el('a', { className: 'buy', href: STORE + (p.store || p.id), target: '_blank', rel: 'noopener', textContent: 'Choose options on hadayajewelry.com' }), el('p', { className: 'fine', textContent: p.note || `Store price in US dollars on ${asOf}. Your price depends on the options you choose.` }));
     paint(); show(h); onPick(p);
   }
   const paint = () => dots.forEach(d => { d.el.classList.toggle('on', d.item === item); d.el.classList.toggle('dim', !!item && d.item !== item); });

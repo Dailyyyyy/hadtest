@@ -1,6 +1,6 @@
 // What hangs in each showcase, linked to hadayajewelry.com.
 // `at` is where the piece sits in the case picture: 0,0 is the top left, 1,1 the bottom right.
-// A piece that hangs there in several sizes has a list of places. `offline` marks one the store does not sell online.
+// A piece that hangs there in several sizes has a list of places. `store` names the store page when a piece shares another one's page.
 // Prices and descriptions were read from the store on `asOf`; update them here when the store changes.
 export const STORE = 'https://hadayajewelry.com/products/';
 export const asOf = '22 December 2026';
@@ -19,10 +19,27 @@ export const SHOWCASES = {
       { id: 'flat-heart', group: 'Necklaces', name: 'Flat Heart', here: 'Medium and small', price: 130, photos: 4, at: [[.553, .414], [.512, .386]], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
       { id: 'bagel', group: 'Necklaces', name: 'Bagel', here: 'Small, medium and large', price: 130, photos: 4, at: [[.434, .41], [.356, .361], [.53, .747]], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
       { id: 'family-circles', group: 'Necklaces', name: 'Family Circles', here: '', price: 475, photos: 4, at: [.422, .623], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
-      { id: 'baby-heart', group: 'Necklaces', name: 'Baby Heart', here: '', photos: 1, pictures: 'heart', offline: 'The photo shows the Domed Heart in a larger size.', at: [.272, .572], text: 'The same heart as the Domed Heart, in a baby size.' },
+      { id: 'baby-heart', group: 'Necklaces', name: 'Baby Heart', here: '', photos: 1, store: 'heart', note: 'The photo shows the Domed Heart in a larger size.', at: [.272, .572], text: 'The same heart as the Domed Heart, in a baby size.' },
       { id: 'flat-circle', group: 'Necklaces', name: 'Flat Circle', here: 'Small, medium and large', price: 130, photos: 4, at: [[.277, .319], [.174, .371], [.315, .766]], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
       { id: 'hadaya-hamsa', group: 'Necklaces', name: 'Hadaya Hamsa', here: 'One of its three sizes', price: 169, photos: 4, at: [.182, .741], text: 'Sterling silver (925) handmade hammered concave pendant with Hebrew engraving. Chain included.' },
       { id: 'flat-name-circle', group: 'Necklaces', name: 'Flat Name Circle', here: '', price: 95, photos: 1, at: [.155, .499], text: 'Sterling silver (925) handmade flat pendant with Hebrew engraving. Chain included.' },
+    ],
+  },
+  W2: {
+    title: 'Second showcase', groups: ['Necklaces'],
+    items: [
+      { id: 'flat-hollow-drop', group: 'Necklaces', name: 'Flat Hollow Drop', here: '', price: 220, photos: 4, at: [0.168, 0.468], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'hollow-drop', group: 'Necklaces', name: 'Domed Hollow Drop', storeName: 'Hollow Drop', here: '', price: 220, photos: 3, at: [0.211, 0.558], text: 'Sterling silver (925) handmade hammered domed pendant with Hebrew engraving. Chain included.' },
+      { id: 'heart-pieces', group: 'Necklaces', name: 'Heart Pieces', here: 'Two necklaces that join into one heart', price: 186, photos: 4, at: [[0.277, 0.673], [0.315, 0.698]], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'heart-in-a-circle', group: 'Necklaces', name: 'Heart In A Circle', here: '', price: 237, photos: 2, at: [0.363, 0.58], text: 'Sterling silver (925) handmade hammered heart in a circle necklace with Hebrew engraving. Chain included.' },
+      { id: 'wide-triple-heart', group: 'Necklaces', name: 'Wide Triple Heart', here: '', price: 237, photos: 4, at: [0.43, 0.543], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'narrow-triple-heart', group: 'Necklaces', name: 'Narrow Triple Heart', here: '', price: 220, photos: 4, at: [0.49, 0.453], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'israel-map', group: 'Necklaces', name: 'Israel Map', here: 'Large', price: 186, photos: 4, at: [0.541, 0.478], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'flat-circle-in-a-ring', group: 'Necklaces', name: 'Flat Circle In A Ring', here: '', price: 203, photos: 3, at: [0.603, 0.518], text: 'Sterling silver (925) handmade hammered circle in a ring necklace with Hebrew engraving. Chain included.' },
+      { id: 'double-hoop-necklace', group: 'Necklaces', name: 'Double Hoop', here: '', price: 237, photos: 3, at: [0.641, 0.518], text: 'Sterling silver (925) handmade hammered double hoop necklace with Hebrew engraving. Chain included.' },
+      { id: 'name-bar', group: 'Necklaces', name: 'Name Bar', here: '', price: 153, photos: 4, at: [0.693, 0.468], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
+      { id: 'heart-in-a-ring', group: 'Necklaces', name: 'Heart In A Ring', here: '', price: 237, photos: 2, at: [0.775, 0.548], text: 'Sterling silver (925) handmade hammered heart in a circle necklace with Hebrew engraving. Chain included.' },
+      { id: 'mirror-heart', group: 'Necklaces', name: 'Mirror Heart', here: '', price: 186, photos: 4, at: [0.849, 0.563], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
     ],
   },
 };

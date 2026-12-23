@@ -88,6 +88,7 @@ const places = [
   at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
   at('Pendant wall', .55, .95, 1.86, 1.33, .95, 'Pendants, rings and earrings'),
   { ...at('First showcase', .72, 1.46, 1.841, 1.26, 1.55, 'Rings, bracelets and necklaces'), kase: 'W1' },
+  { ...at('Second showcase', .72, .8, 1.841, 1.3, .8, 'Hearts, drops, rings and the map of Israel'), kase: 'W2' },
   at('Reading desk', .45, 1.75, 1.35, 1.0, -.1, 'Books and a chair by the pendant wall'),
   at('Seating', .95, 3.0, -.7, .95, 1.95, 'Two red armchairs and the glass table'),
   at('Zoola', .02, 3.42, 1.86, 1.27, 3.62, 'The Zoola, a cushioned nook with art above it'),
@@ -273,8 +274,9 @@ function lookAtCase(dt) { // ease towards the case, or closer to the chosen piec
 }
 function overlay() {
   cam.updateMatrixWorld(); showBadges(); showWays(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
-  for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
-  shop.tag(null);
+  let best = null, B = 1e9; // of the showcases in view, the one most in front
+  for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) { const e = Math.abs(q[0] - canvasEl.clientWidth / 2); if (e < B) { B = e; best = [[clamp(q[0], 84, canvasEl.clientWidth - 84), q[1]], c.id]; } } } }
+  best ? shop.tag(...best) : shop.tag(null);
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
