@@ -1,6 +1,6 @@
 # Hadaya studio walkthrough
 
-A first-person 3D walk around the Hadaya studio, built from a one-minute phone video.
+A first-person 3D walk around the Hadaya studio, built from a one-minute phone video and a few photos.
 
 ## Run it
 
@@ -15,11 +15,11 @@ then visit http://localhost:8000. Opening `index.html` directly from disk does n
 - `web/index.html`, `web/app.js`: the page, walking, looking, route finding and the guided tour
 - `web/scene.js`: the room, furniture and jewellery cases. Units are metres, estimated from the video
 - `web/products.js`: the pieces in each showcase, with prices, text and links to the store. `web/shop.js` shows them, `web/shop` holds the store photos
-- `web/tex`: pictures taken from the video (cases, stone, floor, sign)
+- `web/tex`: pictures taken from the video and photos (cases, street front, signs, the pictures by the Zoola)
 - `web/light.json`: precomputed lighting, one colour per vertex, loaded by `web/light.js`
 - `web/lib`: three.js (MIT licence, included)
 - `dev`: lighting and test tools, which need Node with Playwright, ffmpeg, and Python with numpy. `dev/bvh.module.js` is three-mesh-bvh by Garrett Johnson (MIT)
-- `dev/textures`: the scripts that cut the textures out of video frames, kept for reference. The frames are not in this repository
+- `dev/textures`: the scripts that cut the textures out of the video and photos, kept for reference. The originals are not in this repository
 
 ## Changing the room
 
@@ -34,3 +34,4 @@ Labels and notes are plain text in `web/scene.js` and `web/app.js`, and can be e
     node dev/test.js logic   # every route between stops, every case reachable
     node dev/shop.js         # every piece opens from the list and from the case
     node dev/walk.js         # random walking never crosses a wall, and the full tour
+    node dev/look.js out.jpg "x,d,targetx,height,targetd"   # picture from any spot

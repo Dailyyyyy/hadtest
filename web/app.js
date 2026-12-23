@@ -24,8 +24,8 @@ scene.add(S.root);
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
 
 // ---------- state ----------
-const me = { x: -1.05, d: -7.78, yaw: -.07, pitch: .02 };       // yaw 0 looks into the shop
-let unzoom = false, focus = null, baseFov = 62; // focus: the showcase being browsed, with the piece in view
+const me = { x: -2.5, d: -7.55, yaw: .76, pitch: .17, eye: EYE };       // yaw 0 looks into the shop
+let sitAt = EYE, unzoom = false, focus = null, baseFov = 62; // focus: the showcase being browsed, with the piece in view
 let auto = null, touring = false, tourAt = 0, dwell = 0, dirty = true;
 const keys = new Set(), stick = { x: 0, y: 0 };
 
@@ -78,15 +78,17 @@ function route(x, d) {
 
 // ---------- places ----------
 const yawTo = (x, d, tx, td) => Math.atan2(tx - x, td - d);
-const at = (name, x, d, tx, th, td, note) => ({ name, x, d, yaw: yawTo(x, d, tx, td), pitch: Math.atan2(th - EYE, Math.hypot(tx - x, td - d)), note });
+const at = (name, x, d, tx, th, td, note, eye = EYE) => ({ name, x, d, yaw: yawTo(x, d, tx, td), pitch: Math.atan2(th - eye, Math.hypot(tx - x, td - d)), note, eye });
 const places = [
-  at('Street', -1.05, -7.78, -1.22, 1.62, -5.3, 'The stone front and the arched glass door'),
+  at('Street', -2.5, -7.55, -.35, 2.15, -5.3, 'The stone front at 91, with the hanging sign'),
   at('Entrance', .1, -4.0, -.1, 1.45, 0, 'Lit cases on both sides, the seating room ahead'),
   at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
   at('Pendant wall', .55, .95, 1.86, 1.33, .95, 'Pendants, rings and earrings'),
   { ...at('First showcase', .72, 1.46, 1.841, 1.26, 1.55, 'Rings, bracelets and necklaces'), kase: 'W1' },
   at('Reading desk', .45, 1.75, 1.35, 1.0, -.1, 'Books and a chair by the pendant wall'),
   at('Seating', .95, 3.0, -.7, .95, 1.95, 'Two red armchairs and the glass table'),
+  at('Zoola', .02, 3.42, 1.86, 1.27, 3.62, 'The Zoola, a cushioned nook with art above it'),
+  at('Zoola window', 1.62, 3.42, 2.76, .62, 3.5, 'Sit down and look out at the Cardo', .82),
   at('Stone niche', .55, .35, -1.4, 1.25, .05, 'Rough stone wall behind glass'),
   at('Mirror', .6, 3.3, .85, 1.2, 4.7, 'The mirror above the painted chest'),
   at('Workshop counter', -.45, 3.95, -3.6, 1.25, 4.0, 'Look over the counter at the goldsmiths\u2019 benches'),
@@ -99,8 +101,8 @@ let noteT = 0; function say(t, d = 4.5) { $('note').textContent = t; $('note').c
 function go(p) {
   shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
   $('hint').classList.add('off'); mark(places.find(q => q.name === p.name) || null); if (p.note) say(p.note);
-  if (still) { me.x = p.x; me.d = p.d; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; if (p.done) p.done(); return; }
-  auto = { path: route(p.x, p.d), yaw: p.yaw, pitch: p.pitch, v: 0, done: p.done };
+  if (still) { me.x = p.x; me.d = p.d; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
+  sitAt = EYE; auto = { path: route(p.x, p.d), yaw: p.yaw, pitch: p.pitch, eye: p.eye || EYE, v: 0, done: p.done };
 }
 function tourNext() { const p = places[tourAt]; go({ ...p, done: () => { dwell = still ? 5 : 3.2; } }); mark(p); }
 function startTour() { touring = true; tourAt = 0; $('tour').textContent = 'Stop tour'; tourNext(); }
@@ -150,7 +152,7 @@ $('tag').addEventListener('visit', e => { stopTour(); go(places.find(p => p.kase
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
   const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
   const tall = focus.item ? .3 : c.hh * 1.12, wide = focus.item ? .26 : c.w * 1.25, f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
-  me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - EYE, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
+  me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
   cam.updateMatrixWorld(); if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
@@ -192,15 +194,16 @@ function update(dt) {
       const waits = S.door.open < .55 && Math.sign(me.d + 4.95) !== Math.sign(t.d + 4.95) && Math.abs(me.d + 4.95) < 1; // let the door open first
       if (!waits) { const m = Math.min(l, auto.v * dt); if (l > 1e-4) { me.x += dx / l * m; me.d += dd / l * m; } moving = 1; if (l < .03) auto.path.shift(); }
       const ends = last && auto.yaw !== undefined && l < 1.0; me.yaw = turn(me.yaw, ends ? auto.yaw : Math.atan2(dx, dd), 1 - Math.exp(-dt * (ends ? 3.2 : 2.6))); me.pitch += ((ends ? auto.pitch : -.04) - me.pitch) * (1 - Math.exp(-dt * 2.5));
-    } else if (auto.yaw !== undefined) { me.yaw = turn(me.yaw, auto.yaw, 1 - Math.exp(-dt * 4)); me.pitch += (auto.pitch - me.pitch) * (1 - Math.exp(-dt * 4)); if (Math.abs(turn(0, auto.yaw - me.yaw, 1)) < .004) { const d = auto.done; auto = null; d?.(); } }
+    } else if (auto.yaw !== undefined) { me.yaw = turn(me.yaw, auto.yaw, 1 - Math.exp(-dt * 4)); me.pitch += (auto.pitch - me.pitch) * (1 - Math.exp(-dt * 4)); if (Math.abs(turn(0, auto.yaw - me.yaw, 1)) < .004) { const d = auto.done; sitAt = auto.eye; auto = null; d?.(); } }
     else auto = null;
   }
+  { const near = auto ? auto.path.length < 2 && (!auto.path[0] || Math.hypot(auto.path[0].x - me.x, auto.path[0].d - me.d) < .7) : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
   if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near ? 1 : 0;
   S.door.open += clamp(S.door.target - S.door.open, -dt * 1.1, dt * 1.1); const o = S.door.open; S.door.group.rotation.y = 1.62 * o * o * (3 - 2 * o);
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
-  bob += moving * dt * 7.2; const y = EYE + (still ? 0 : Math.sin(bob) * .008 * moving);
+  bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
   cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay();
 }
 let last = 0;
