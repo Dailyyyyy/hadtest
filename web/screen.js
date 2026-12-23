@@ -28,7 +28,7 @@ export function createSayings({ onList, onItem }) {
     if (linked) screen.append(el('a', { className: 'watch', ...outside() }, el('span', {}, el('b', { textContent: item.name }), el('small', { textContent: `Watch on ${item.site}` }))));
     else { screen.append(player()); if (!item.file) $('saylink').append(el('a', { ...outside(), textContent: `Open on ${item.site}` })); }
   }
-  function pick(s) { item = s; paint(); onItem(true); if (isOpen) buttons[ALL.indexOf(s)].scrollIntoView({ block: 'nearest' }); }
+  function pick(s) { item = s; paint(); onItem(true); if (isOpen) buttons[ALL.indexOf(s)]?.scrollIntoView({ block: 'nearest' }); }
   const move = d => pick(ALL[(ALL.indexOf(item) + d + ALL.length) % ALL.length]);
   $('sayprev').onclick = () => move(-1); $('saynext').onclick = () => move(1);
   function open() { isOpen = true; panel.hidden = false; $('saybody').scrollTop = 0; onList(true); $('saytitle').focus({ preventScroll: true }); }
@@ -36,7 +36,7 @@ export function createSayings({ onList, onItem }) {
   function stop() { if (!item) return; item = null; paint(); onItem(false); }
   $('sayclose').onclick = closeList; paint();
   return {
-    open, closeList, stop, pick, main: () => pick(MAIN), get isOpen() { return isOpen; }, get item() { return item; },
+    canPlay: s => !!s.file || !linkOnly, open, closeList, stop, pick, main: () => pick(MAIN), get isOpen() { return isOpen; }, get item() { return item; },
     // keep the screen on the painting: its top left and bottom right corners in stage pixels
     place(a, b) { screen.style.transform = `translate(${a[0]}px,${a[1]}px)`; screen.style.width = b[0] - a[0] + 'px'; screen.style.height = b[1] - a[1] + 'px'; },
   };

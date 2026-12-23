@@ -4,6 +4,7 @@ import { buildStudio, V } from './scene.js';
 import { applyLight, mergeStatic } from './light.js';
 import { createShop, SHOWCASES } from './shop.js';
 import { createSayings } from './screen.js';
+import { STORY } from './sayings.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EYE = 1.6, R = .2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -165,16 +166,24 @@ const badges = S.arts.map(a => {
 });
 function viewArt(a) {
   if (touring) stopTour(); const q = pos(nearest(...a.from));
-  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
+  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; storyButtons(); $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
 }
 // the painting doubles as the screen for the Smart Sayings
 const LINGER = 4; let linger = 0; // seconds at the painting before the memorial video starts by itself
 const sayings = createSayings({
   onList: on => { if (!focus?.art) return; focus.held = false; $('cap').hidden = on; if (!on) $('capsay').focus({ preventScroll: true }); },
-  onItem: on => { linger = Infinity; $('capclose').textContent = on ? 'Back to the painting' : 'Close'; if (focus) focus.held = false; },
+  onItem: on => { linger = Infinity; $('capclose').textContent = on ? `Back to the ${focus?.art?.story ? 'story' : 'painting'}` : 'Close'; hush(); storyButtons(); if (focus) focus.held = false; },
 });
 $('capsay').onclick = sayings.open;
-function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
+// the framed story: its video, a recording of Baruch Hadaya, and its page on the store's website
+let voice = null; const hush = () => { voice?.pause(); };
+function storyButtons() { const on = !!focus?.art?.story && !sayings.item; for (const id of ['capplay', 'caphear', 'caplink']) $(id).hidden = !on; $('capplay').textContent = sayings.canPlay(STORY) ? 'Play the story' : 'Watch on Vimeo'; $('cap').classList.toggle('many', on); }
+$('capplay').href = STORY.url; $('capplay').onclick = e => { hush(); if (sayings.canPlay(STORY)) { e.preventDefault(); sayings.pick(STORY); } };
+$('caphear').onclick = () => {
+  if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
+  if (voice.paused) { voice.currentTime = 0; voice.play().catch(() => say('The recording could not be played here')); } else hush();
+};
+function closeArt() { if (!focus?.art) return; hush(); const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
 $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
@@ -200,12 +209,15 @@ function glowArrow(dt) {
   m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
 }
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
-  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art && !focus.art.sayings ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
-  const tall = focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
+  // the story fills the part of the view above its caption, whatever the caption's height
+  const above = focus.art?.story && !sayings.item, low = above ? Math.min(.6, ($('cap').offsetHeight + 24) / canvasEl.clientHeight) : 0, high = above ? Math.max(focus.art.hh * 1.1 / (1 - low), focus.art.w * 1.12 / cam.aspect) : 0;
+  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, !focus.art || focus.art.sayings || sayings.item ? .5 : above ? .5 + high * low / 2 / c.hh : .62]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
+  if (focus.art?.screen && sayings.item) { const [w, h] = focus.art.screen, f = 2 * Math.atan(Math.max(h * 1.62, w * 1.12 / cam.aspect) / 2 / l) * 180 / Math.PI; me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix(); return; }
+  const tall = above ? high : focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const a = toStage(casePoint(focus.art, [0, 0]), 3), b = toStage(casePoint(focus.art, [1, 1]), 3); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }

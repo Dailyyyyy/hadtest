@@ -43,7 +43,7 @@ def relief(n,q,u0,u1,v0,v1,out):
     cv2.imwrite(T+out,np.clip(c,0,255).astype(np.uint8),[1,85]); cv2.imwrite(T+out.replace('.jpg','_a.png'),cv2.resize((a*255).astype(np.uint8),(155,h//4))); print(out,w,h); return cv2.resize((c*a[...,None]+pl*(1-a[...,None])).clip(0,255).astype(np.uint8),(330,440))
 with ThreadPoolExecutor(4) as e: R=list(e.map(one,Q))
 R.append(relief('2417',[(180,376),(592,378),(550,1005),(181,988)],-.24,1.3,-.55,1.12,'rel1.jpg')); R.append(relief('2418',[(331,390),(701,390),(681,946),(342,944)],-.25,1.22,-.6,1.12,'rel2.jpg'))
-c=flat('2428',[(306,281),(632,290),(594,860),(302,843)],(420,740)); c=np.clip(c.astype(np.float32)*1.15,0,255).astype(np.uint8); cv2.imwrite(T+'text.jpg',c,[1,82]); R.append(cv2.resize(c,(330,440)))
+c=flat('2428',[(306,281),(632,290),(594,860),(302,843)],(840,1480)); c=np.clip(c.astype(np.float32)*1.15,0,255).astype(np.uint8); cv2.imwrite(T+'text.jpg',c,[1,82]); R.append(cv2.resize(c,(330,440)))
 s=.75; X=lambda q:[(x*s,y*s) for x,y in q]
 for o,q,wh,g in(('notice',[(107,626),(222,627),(221,712),(108,710)],(560,410),1.6),('blue',[(456,496),(539,496),(539,1137),(455,1137)],(230,1740),1.1),('chestf',[(549,1141),(886,1146),(881,1298),(548,1294)],(900,410),1.15),('ac',[(690,388),(1106,398),(1104,530),(686,543)],(900,290),1.2),('hamsa',[(57,614),(108,614),(108,702),(57,702)],(200,345),1.5)):
     c=flat('2434',X(q),wh); c=np.clip(c.astype(np.float32)*g,0,255).astype(np.uint8); cv2.imwrite(T+o+'.jpg',c,[1,84])

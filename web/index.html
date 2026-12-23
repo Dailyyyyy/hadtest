@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hadaya studio walkthrough</title>
-<meta name="claude:search" content="A 3D virtual walkthrough of the Hadaya jewellery studio, in first person. Visitors start in the stone street, go in through the arched glass door and walk past the lit jewellery cases, seating area, stone niche, mirror and workshop counter. Drag to look, tap the floor or a case to walk there, look closer at the carvings and the painting, watch videos on the painting, or take the guided tour. Also a virtual tour, shop visit, 3D model or street-view style walk.">
+<meta name="claude:search" content="A 3D virtual walkthrough of the Hadaya jewellery studio, in first person. Visitors start in the stone street, go in through the arched glass door and walk past the lit jewellery cases, seating area, stone niche, mirror and workshop counter. Drag to look, tap the floor or a case to walk there, look closer at the carvings, the painting and a framed Hebrew story, watch videos on the painting, or take the guided tour. Also a virtual tour, shop visit, 3D model or street-view style walk.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@500;600&display=swap">
 <style>
@@ -41,6 +41,8 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #shop .back{margin:-10px 0 10px -16px;color:var(--red)}#shop .big{display:block;width:100%;height:auto;aspect-ratio:555/540;object-fit:cover;border-radius:6px;background:var(--plaster)}
 #shop .thumbs{display:flex;gap:6px;margin:8px 0 16px}#shop .thumbs button{padding:0;border:3px solid transparent;line-height:0;overflow:hidden}#shop .thumbs button[aria-pressed=true]{border-color:var(--red)}
 #shop .amount{font-size:20px;font-weight:600}#shop .buy{display:block;background:var(--red);color:#fff;text-align:center;text-decoration:none;padding:13px 14px;border-radius:6px;margin:4px 0 12px}#shop .buy:hover{background:#7d0d27}#shop .buy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#shop .fine{font-size:14px}
+#cap a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;white-space:nowrap;text-decoration:none;color:#fff;background:var(--ink)}#cap a[hidden]{display:none}#cap a:hover{background:#4a3a2f}#cap a:focus-visible{outline:3px solid var(--red);outline-offset:-3px}#cap #capplay{background:var(--red)}#cap #capplay:hover{background:#7d0d27}
+#cap.many p{white-space:nowrap}@media(max-height:480px){#cap.many{gap:8px;padding-left:14px}#cap.many a,#cap.many button{padding-inline:12px}#cap.many span{display:none}}
 #cap #capsay{background:var(--red)}#cap #capsay:hover{background:#7d0d27}
 #screen{position:absolute;left:0;top:0;background:#000;display:grid;place-items:center;overflow:hidden}#screen video,#screen iframe{width:100%;height:100%;border:0;display:block}#screen.linked{background:linear-gradient(transparent 45%,rgba(20,14,8,.72))}
 #screen .watch{align-self:end;margin-bottom:5%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 22px 0 18px;border-radius:6px;background:var(--plaster);color:var(--ink);text-decoration:none}#screen .watch::before{content:'';border-left:14px solid var(--red);border-block:9px solid transparent}#screen .watch b,#screen .watch small{display:block}#screen .watch small{font-size:14px;font-weight:500}#screen .watch{padding-block:7px}#screen .watch:hover{background:#fff}
@@ -52,7 +54,7 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #main:has(#sayings:not([hidden])) :is(#hint,#pad){display:none}
 body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:hidden}
 @media(max-width:760px) and (orientation:portrait){#main{flex-direction:column}#shop,#sayings{flex:0 0 56%}#sayings{order:2}#shop .big{width:auto;height:190px;margin:auto}#main:has(#shop:not([hidden])) #pad{display:none}#main:has(#shop:not([hidden])) #hint{display:none}}
-@media(max-width:600px){#cap:has(#capsay:not([hidden])){flex-wrap:wrap;justify-content:center;width:calc(100% - 24px);gap:8px;padding:10px}#cap:has(#capsay:not([hidden])) p{flex:0 0 100%;text-align:center}#saynow{padding:8px 12px 8px 20px}#saynow.on::after{display:none}#saynow button{flex:none}}
+@media(max-width:600px){#cap:is(.many,:has(#capsay:not([hidden]))){flex-wrap:wrap;justify-content:center;width:calc(100% - 24px);gap:8px;padding:10px}#cap:is(.many,:has(#capsay:not([hidden]))) p{flex:0 0 100%;text-align:center}#saynow{padding:8px 12px 8px 20px}#saynow.on::after{display:none}#saynow button{flex:none}}
 @media(max-height:480px){#saynow{padding-block:8px}#saynow.on::after{display:none}#saynow button{flex:none;padding:0 12px}#saynow p{font-size:16px}}
 @media(max-width:760px) and (orientation:landscape){#shop,#sayings{flex-basis:46%}}
 @media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
@@ -69,7 +71,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
 <div id="screen" hidden></div>
 <div id="marks" aria-hidden="true"></div>
-<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capsay" type="button" hidden>Smart Sayings</button><button id="capclose" type="button">Close</button></div>
+<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capsay" type="button" hidden>Smart Sayings</button><a id="capplay" target="_blank" rel="noopener" hidden>Play the story</a><button id="caphear" type="button" hidden>Hear Baruch, 2001</button><a id="caplink" href="https://hadayajewelry.com/pages/gam-ze-yaavor" target="_blank" rel="noopener" hidden>Read about it</a><button id="capclose" type="button">Close</button></div>
 <button id="tag" type="button" hidden>View the pieces</button>
 </div>
 <aside id="shop" aria-label="Pieces in this showcase" hidden><button id="shopclose" type="button" aria-label="Close">Close</button><div id="shopbody"></div></aside>

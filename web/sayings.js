@@ -2,6 +2,9 @@
 // MAIN starts by itself when a visitor stays at the painting.
 export const MAIN = { no: 0, name: 'In Memory of Baruch Hadaya', note: '', url: 'https://vimeo.com/1257559415', site: 'Vimeo' };
 
+// The framed Hebrew story on the wall
+export const STORY = { no: 0, name: 'Gam Ze Yaavor', note: '', url: 'https://vimeo.com/199532492', site: 'Vimeo', sound: 'sound/baruch-2001.mp3' };
+
 // Baruch Hadaya's Smart Sayings: the public videos on the studio's Facebook page, in order (saying 1 first).
 const PAGE = 'https://www.facebook.com/hadayaOneofakind/videos/';
 const ids = [
