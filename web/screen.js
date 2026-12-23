@@ -37,7 +37,8 @@ export function createSayings({ onList, onItem }) {
   $('sayclose').onclick = closeList; paint();
   return {
     canPlay: s => !!s.file || !linkOnly, open, closeList, stop, pick, main: () => pick(MAIN), get isOpen() { return isOpen; }, get item() { return item; },
-    // keep the screen on the painting: its top left and bottom right corners in stage pixels
-    place(a, b) { screen.style.transform = `translate(${a[0]}px,${a[1]}px)`; screen.style.width = b[0] - a[0] + 'px'; screen.style.height = b[1] - a[1] + 'px'; },
+    // keep the screen on the painting: its top left and bottom right corners in stage pixels.
+    // t below 1: its frame is still turning from upright, and the screen turns and fades in with it
+    place(a, b, t = 1) { screen.style.transform = `translate(${a[0]}px,${a[1]}px)` + (t < 1 ? ` rotate(${(t - 1) * 90}deg)` : ''); screen.style.opacity = t; screen.style.width = b[0] - a[0] + 'px'; screen.style.height = b[1] - a[1] + 'px'; },
   };
 }

@@ -18,7 +18,7 @@ export function mergeStatic(root, keep) {
   const groups = new Map(), gone = [];
   root.traverse(o => {
     if (!o.isMesh || o.userData.mirror || !o.material.userData.bake || o.material.userData.thin) return;
-    for (let p = o; p; p = p.parent) if (p === keep) return;
+    for (let p = o; p; p = p.parent) if (keep.includes(p)) return;
     const m = o.material, key = m.map ? m.uuid : m.side === THREE.DoubleSide ? 'plain' : 'plain1';
     if (!groups.has(key)) groups.set(key, { m, list: [] });
     groups.get(key).list.push(o); gone.push(o);

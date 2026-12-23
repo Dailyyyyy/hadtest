@@ -3,7 +3,7 @@ import * as THREE from 'three'; import { MeshBVH } from '/dev/bvh.module.js'; im
 const T=()=>{const t=new THREE.Texture();return t}; const S=buildStudio({loadTex:T}); S.root.updateMatrixWorld(true);
 const pos=[],nor=[],idx=[],vm=[],fm=[],mats=[],ranges=[],lights=[]; let nv=0;
 const v=new THREE.Vector3(),n3=new THREE.Matrix3();
-S.root.traverse(o=>{ if(!o.isMesh)return; const m=o.material,u=m.userData||{}; if(u.thin||o.userData.mirror)return; let a=S.door.group,p=o,inDoor=false; while(p){if(p===a)inDoor=true;p=p.parent}
+S.root.traverse(o=>{ if(!o.isMesh)return; const m=o.material,u=m.userData||{}; if(u.thin||o.userData.mirror)return; let a=S.door.group,p=o,inDoor=false; while(p){if(p===a||p===S.story)inDoor=true;p=p.parent}
   const g=o.geometry,P=g.attributes.position,N=g.attributes.normal; n3.getNormalMatrix(o.matrixWorld); const st=nv; const M=mats.length; mats.push(u);
   if(!N){g.computeVertexNormals()} const NN=g.attributes.normal;
   for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);pos.push(v.x,v.y,v.z);v.fromBufferAttribute(NN,i).applyMatrix3(n3).normalize();nor.push(v.x,v.y,v.z);vm.push(M)} nv+=P.count;

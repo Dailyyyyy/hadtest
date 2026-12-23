@@ -290,6 +290,13 @@ export function buildStudio({ loadTex, onMirror = true }) {
       patch((u, v) => { const h = .98 + .74 * (1 - lerp(v1, v0, v)), t = max(0, (h - 1.72) / .75), w = hw * sqrt(max(0, 1 - t * t)) - .004; return [xm + sx * w, h, -4.4 + (lerp(u0, u1, u) - .5) * .48 * (sx < 0 ? 1 : -1)]; }, 14, 24, m, [xm, 1.2, -4.4], (u, v) => [u * 1.5, v * 1.5]); } }
   for (const h of [1.18, 1.3]) { plane(D.x1 + .13, h, DW, .13, .085, white, [0, 1], .012); plane(D.x1 + .13, h, DW, .07, .05, M2(0xd8d5cc), [0, 1], .018); }
   box(wx(-1.12) - .008, 1.42, -1.12, .02, .44, .25, steelD); plane(wx(-1.12) - .02, 1.64, -1.12, .25, .44, M2(0xffffff, { map: tex('text.jpg'), alb: 0xb5b2ab }), [-1, 0], .004, 4);
+  // the framed story is a group of its own: on its side it has the shape of a video, so it turns and becomes the screen
+  const story = new THREE.Group(); story.position.copy(V(wx(-1.12), 1.64, -1.12)); for (const o of root.children.slice(-2)) { o.position.sub(story.position); story.add(o); } root.add(story);
+  const storyDark = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, toneMapped: false }); storyDark.userData.thin = 1;
+  { const o = new THREE.Mesh(new THREE.PlaneGeometry(.224, .414), storyDark); o.rotation.y = -PI / 2; o.position.x = -.028; o.visible = false; story.add(o); }
+  // it moves, so its shadow is not part of the baked light: a soft one hangs behind it and turns too, always falling the same way
+  const storyShadow = add(new THREE.PlaneGeometry(.4, .59), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvas(200, 295, g => { g.shadowColor = 'rgba(38,26,14,.62)'; g.shadowBlur = 34; g.shadowOffsetX = 400; g.fillStyle = '#000'; g.fillRect(-400 + 38, 38, 124, 219); }) }), V(wx(-1.12) - .006, 1.625, -1.13));
+  storyShadow.material.userData.thin = 1; storyShadow.rotation.set(0, -PI / 2, 0, 'XYZ');
 
   // ---------- desk / bookshelf ----------
   const DX = 1.4, dD = -.42;
@@ -400,7 +407,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05], door: 1 },
     { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], door: 1 },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
-    { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.64, .36] },
+    { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
   ];
-  return { root, solids, cases, arts, photos, door, updaters, stops: null };
+  return { root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

@@ -208,16 +208,23 @@ function glowArrow(dt) {
   flash = Math.max(0, flash - dt / 1.1); const on = spot && !auto && !drag && !focus && !touring, want = Math.max(on ? .85 : 0, Math.min(1, flash * 1.6)), m = arrow.material;
   m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
 }
+let twist = 0; // 0: the framed story hangs upright, 1: it lies on its side and is the video's screen
+const eased = () => twist * twist * (3 - 2 * twist);
+function turnStory(dt) {
+  const want = focus?.art?.story && sayings.item ? 1 : 0; if (twist === want) return;
+  twist = still ? want : clamp(twist + Math.sign(want - twist) * dt / .9, 0, 1); S.story.rotation.x = S.storyShadow.rotation.x = eased() * Math.PI / 2;
+  S.storyDark.opacity = Math.min(1, eased() * 1.5); S.story.children[2].visible = twist > 0;
+}
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
   // the story fills the part of the view above its caption, whatever the caption's height
   const above = focus.art?.story && !sayings.item, low = above ? Math.min(.6, ($('cap').offsetHeight + 24) / canvasEl.clientHeight) : 0, high = above ? Math.max(focus.art.hh * 1.1 / (1 - low), focus.art.w * 1.12 / cam.aspect) : 0;
   const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, !focus.art || focus.art.sayings || sayings.item ? .5 : above ? .5 + high * low / 2 / c.hh : .62]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
-  if (focus.art?.screen && sayings.item) { const [w, h] = focus.art.screen, f = 2 * Math.atan(Math.max(h * 1.62, w * 1.12 / cam.aspect) / 2 / l) * 180 / Math.PI; me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix(); return; }
+  if (focus.art?.screen && sayings.item) { const [w, h] = focus.art.screen, f = 2 * Math.atan(Math.max(h * 1.8, w * 1.2 / cam.aspect) / 2 / l) * 180 / Math.PI; me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix(); return; }
   const tall = above ? high : focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }
@@ -271,7 +278,7 @@ function update(dt) {
     else auto = null;
   }
   { const near = auto ? auto.path.length < 2 && (!auto.path[0] || Math.hypot(auto.path[0].x - me.x, auto.path[0].d - me.d) < .7) : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
-  if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
+  turnStory(dt); if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near && !focus?.art?.door ? 1 : 0; // shut it while a carving is viewed, or it would cover one
   S.door.open += clamp(S.door.target - S.door.open, -dt * 1.1, dt * 1.1); const o = S.door.open; S.door.group.rotation.y = 1.62 * o * o * (3 - 2 * o);
@@ -288,7 +295,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 const [bytes] = await Promise.all([light, texReady]);
-applyLight(S.root, bytes); mergeStatic(S.root, S.door.group); buildGrid(); mark(places[0]);
+applyLight(S.root, bytes); mergeStatic(S.root, [S.door.group, S.story]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
 window.studio = { arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
