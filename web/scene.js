@@ -28,7 +28,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const M2 = (color, o = {}) => { const { alb, ...r } = o; const m = mat(color, r); if (alb) m.userData.alb = new THREE.Color(alb); return m; };
   const glow = (color, k = 1, o = {}) => { const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false, ...o }); m.userData.emit = new THREE.Color(color).multiplyScalar(k); return m; };
   const plT = tex('plaster.jpg', 1); plT.repeat.set(1.36, 1.36); const stT = tex('stone.jpg', 1); stT.repeat.set(.586, .586);
-  const plaster = M2(0xf3efec, { map: plT, alb: 0xcdbfac }), plWarm = M2(0xfdebd2, { map: plT, alb: 0xd3bd9a }), plWhite = M2(0xfcfaff, { map: plT, alb: 0xdcd3c8 });
+  const plaster = M2(0xf3efec, { map: plT, alb: 0xcdbfac }), plWarm = M2(0xf6efe2, { map: plT, alb: 0xd2c0a2 }), plWhite = M2(0xfcfaff, { map: plT, alb: 0xdcd3c8 });
   const stone = M2(0xffffff, { map: stT, alb: 0xb7a78e });
   const skirt = M2(0xa89378), wood = M2(0x6a3324), woodD = M2(0x3a1f18), black = M2(0x17130f), steel = M2(0x9a9a98), steelD = M2(0x4b4a48), white = M2(0xe9e6df), frame = M2(0x2c2723);
   const cab = M2(0xcfc2a6), cabY = M2(0xceb16a), cabE = M2(0xa8966a), red = M2(0x821a33), redD = M2(0x74172d), green = M2(0x5c7050), greenD = M2(0x42563b), clay = M2(0xa98468), birch = M2(0xcbb89a), grey = M2(0x9b9c98);
@@ -224,7 +224,6 @@ export function buildStudio({ loadTex, onMirror = true }) {
   framed(4.11, 1.99, .86, .51, 'painting.jpg', black, .012); framed(4.1, 1.27, .45, .57, 'draw.jpg', woodD, .008); framed(3.64, 1.35, .27, .37, 'photo.jpg', M2(0x8a7142), .006);
   { const m = new THREE.MeshBasicMaterial({ color: 0x2b1f1a, map: tex('zoola.png'), transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.userData.thin = 1;
     const c = [2.94, 1.0], th = .2, T = .17; patch((u, v) => { const d = lerp(3.17, 2.7, u); return [WX - .004, zFront(d) + .004 + v * T, d + (v - .5) * -.05]; }, 16, 2, m, S3, (u, v) => [u * 1.5, v * 1.5]); }
-  { const m = M2(0xffffff, { map: tex('peel.png'), transparent: true, alphaTest: .5, alb: 0x8f7c62 }); patch((u, v) => { const p = loft(lerp(.004, .2, u), lerp(.3, .0, v)); return [p[0] - .003, p[1], p[2] + .006]; }, 10, 5, m, [2.3, .45, zc], (u, v) => [v * 1.5, u * 1.5]); }
   { // the Cardo outside the window: paving, columns, steel posts, the mural. Not part of the light bake
     const O = (c, map) => { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, ...(map ? { map } : {}) }); m.userData.thin = 1; return m; }, G = -2.3;
     const quad = (a, b, c, d, m, s = 1, t = 1) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, c, d].map(p => V(...p))); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, s, 0, s, t, 0, t], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return add(g, m); };
@@ -393,12 +392,6 @@ export function buildStudio({ loadTex, onMirror = true }) {
   cyl(.05, .07, .13, steel, V(-4.25, .92, 2.85)); box(-4.0, .86, 2.8, .13, .14, .05, M2(0xc7a06b));
   box(X0 + .3, 0, 3.85, .24, .8, .22, black, { r: .02 }); { cyl(.2, .2, .03, M2(0xc3c8c8), V(-2.1, .5, 3.35)); cyl(.03, .03, .5, black, V(-2.1, .25, 3.35)); box(-2.28, .55, 3.35, .05, .42, .38, black, { r: .02 }); }
   for (const [x, d] of [[-2.5, 4.1], [-4.0, 4.1]]) { const o = add(new THREE.PlaneGeometry(.9, .16), glow(0xf1f6ff, 15), V(x, 2.9, d)); o.rotation.x = PI / 2; }
-
-  // ---------- weathering: brown damp stains seen in the video ----------
-  const stainT = canvas(256, 256, (g, W) => { const im = g.createImageData(W, W), N = 17, L = [0, 1, 2, 3].map(() => Array.from({ length: 70 * 70 }, rnd)); const n = (x, y, l, f) => { x *= f; y *= f; const i = x | 0, j = y | 0, a = x - i, b = y - j, s = t => t * t * (3 - 2 * t), q = (I, J) => L[l][J * 70 + I]; return lerp(lerp(q(i, j), q(i + 1, j), s(a)), lerp(q(i, j + 1), q(i + 1, j + 1), s(a)), s(b)); };
-    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, k = n(u, v, 0, 5) * .5 + n(u, v, 1, 11) * .28 + n(u, v, 2, 27) * .14 + n(u, v, 3, 60) * .08, r = max(0, 1 - hypot(u - .5, v - .5) * 2), a = min(1, max(0, (k * 1.15 + r * .75 - .82) * 3.2)); im.data.set([116, 88, 60, a * 105], (y * W + x) * 4); } g.putImageData(im, 0, 0); });
-  const stM = new THREE.MeshBasicMaterial({ map: stainT, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }); stM.userData.thin = 1;
-  for (const [x, h, d, w, hh, n] of [[wx2(1.2), 1.7, 1.2, .5, 1.3, [-1, 0]], [wx2(.4), 2.0, .4, 1.3, .5, [-1, 0]], [wx2(1.25), .9, 1.25, .3, .24, [-1, 0]], [wx2(1.95), 1.9, 1.92, .5, .9, [-1, 0]], [-.98, .62, 1.75, .35, .7, [1, 0]], [-.98, 1.02, 2.1, .6, .12, [1, 0]], [-.98, .3, 2.45, .5, .4, [1, 0]], [-.47, 1.4, -.585, .3, 1.2, [.23, 1]], [-.45, 1.75, -.59, .3, .8, [.23, 1]], [-.47, .8, -.585, .3, .7, [.23, 1]], [1.45, 2.35, A.front(1.45), .7, .8, [.3, -1]], [-.75, 1.9, A.front(-.75), .4, 1.2, [.3, -1]], [-.7, 1.1, bx(-.7), .6, .3, nb]]) plane(x, h, d, w, hh, stM, n, .008);
 
   return { root, solids, cases, door, updaters, stops: null };
 }
