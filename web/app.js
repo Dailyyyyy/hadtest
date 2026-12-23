@@ -115,7 +115,7 @@ const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
 const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
 addEventListener('keydown', e => { if (!photoBox.hidden) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (sayings.isOpen) sayings.close(); else closeArt(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
@@ -165,13 +165,17 @@ const badges = S.arts.map(a => {
 });
 function viewArt(a) {
   if (touring) stopTour(); const q = pos(nearest(...a.from));
-  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
+  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
 }
 // the painting doubles as the screen for the Smart Sayings
-const sayings = createSayings({ onOpen: () => { $('cap').hidden = true; if (focus) focus.held = false; }, onClose: () => { if (!focus?.art) return; focus.held = false; $('cap').hidden = false; $('capsay').focus({ preventScroll: true }); } });
+const LINGER = 4; let linger = 0; // seconds at the painting before the memorial video starts by itself
+const sayings = createSayings({
+  onList: on => { if (!focus?.art) return; focus.held = false; $('cap').hidden = on; if (!on) $('capsay').focus({ preventScroll: true }); },
+  onItem: on => { linger = Infinity; $('capclose').textContent = on ? 'Back to the painting' : 'Close'; if (focus) focus.held = false; },
+});
 $('capsay').onclick = sayings.open;
-function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.close(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
-$('capclose').onclick = closeArt;
+function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
+$('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
     const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
@@ -196,23 +200,23 @@ function glowArrow(dt) {
   m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
 }
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
-  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art && !sayings.isOpen ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
-  const tall = focus.item ? .3 : c.hh * (focus.art && !sayings.isOpen ? 1.45 : 1.12), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
+  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art && !focus.art.sayings ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
+  const tall = focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.isOpen) { const a = toStage(casePoint(focus.art, [0, 0]), 3), b = toStage(casePoint(focus.art, [1, 1]), 3); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const a = toStage(casePoint(focus.art, [0, 0]), 3), b = toStage(casePoint(focus.art, [1, 1]), 3); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
-  canvasEl.style.cursor = !h ? 'grab' : h.art ? sayings.isOpen ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
+  canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && h.art.sayings ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
   if (h.photo) return openPhoto(h.photo);
-  if (sayings.isOpen && h.art === focus?.art) return sayings.first();
+  if (focus?.art?.sayings && h.art === focus.art) return sayings.main();
   if (h.art) return focus?.art === h.art ? closeArt() : viewArt(h.art);
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
@@ -259,6 +263,7 @@ function update(dt) {
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near && !focus?.art?.door ? 1 : 0; // shut it while a carving is viewed, or it would cover one
   S.door.open += clamp(S.door.target - S.door.open, -dt * 1.1, dt * 1.1); const o = S.door.open; S.door.group.rotation.y = 1.62 * o * o * (3 - 2 * o);
+  if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
   cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt);

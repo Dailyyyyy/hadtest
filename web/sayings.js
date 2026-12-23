@@ -1,3 +1,7 @@
+// The videos shown on the painting. An item with `file` (a video beside this page) plays from there, without the other site.
+// MAIN starts by itself when a visitor stays at the painting.
+export const MAIN = { no: 0, name: 'In Memory of Baruch Hadaya', note: '', url: 'https://vimeo.com/1257559415', site: 'Vimeo' };
+
 // Baruch Hadaya's Smart Sayings: the public videos on the studio's Facebook page, in order (saying 1 first).
 const PAGE = 'https://www.facebook.com/hadayaOneofakind/videos/';
 const ids = [
@@ -13,5 +17,5 @@ const ids = [
   '1652367341472241', '1660088387366803', '1660094410699534', '1675140719194903', '1675154495860192',
 ];
 const note = { 19: 'Purim special' };
-export const SAYINGS = ids.map((id, i) => ({ no: i + 1, name: `Smart Saying ${i + 1}`, note: note[i + 1] || '', url: `${PAGE}${id}/` }));
-SAYINGS.push({ no: 0, name: 'Bloopers', note: '', url: PAGE + '1349934481715530/' });
+export const SAYINGS = ids.map((id, i) => ({ no: i + 1, name: `Smart Saying ${i + 1}`, note: note[i + 1] || '', url: `${PAGE}${id}/`, site: 'Facebook' }));
+SAYINGS.push({ no: 0, name: 'Bloopers', note: '', url: PAGE + '1349934481715530/', site: 'Facebook' });
