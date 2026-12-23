@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hadaya studio walkthrough</title>
-<meta name="claude:search" content="A 3D virtual walkthrough of the Hadaya jewellery studio, in first person. Visitors start in the stone street, go in through the arched glass door and walk past the lit jewellery cases, seating area, stone niche, mirror and workshop counter. Drag to look, tap the floor or a case to walk there, or take the guided tour. Also a virtual tour, shop visit, 3D model or street-view style walk.">
+<meta name="claude:search" content="A 3D virtual walkthrough of the Hadaya jewellery studio, in first person. Visitors start in the stone street, go in through the arched glass door and walk past the lit jewellery cases, seating area, stone niche, mirror and workshop counter. Drag to look, tap the floor or a case to walk there, look closer at the carvings and the painting, browse the Smart Sayings videos, or take the guided tour. Also a virtual tour, shop visit, 3D model or street-view style walk.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@500;600&display=swap">
 <style>
@@ -41,10 +41,20 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #shop .back{margin:-10px 0 10px -16px;color:var(--red)}#shop .big{display:block;width:100%;height:auto;aspect-ratio:555/540;object-fit:cover;border-radius:6px;background:var(--plaster)}
 #shop .thumbs{display:flex;gap:6px;margin:8px 0 16px}#shop .thumbs button{padding:0;border:3px solid transparent;line-height:0;overflow:hidden}#shop .thumbs button[aria-pressed=true]{border-color:var(--red)}
 #shop .amount{font-size:20px;font-weight:600}#shop .buy{display:block;background:var(--red);color:#fff;text-align:center;text-decoration:none;padding:13px 14px;border-radius:6px;margin:4px 0 12px}#shop .buy:hover{background:#7d0d27}#shop .buy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#shop .fine{font-size:14px}
+#cap #capsay{background:var(--red)}#cap #capsay:hover{background:#7d0d27}
+#screen{position:absolute;left:0;top:0;background:#000;display:grid;place-items:center;overflow:hidden}#screen iframe{width:100%;height:100%;border:0;display:block}#screen.linked{background:linear-gradient(transparent 45%,rgba(20,14,8,.72))}
+#screen .watch{align-self:end;margin-bottom:5%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 22px 0 18px;border-radius:6px;background:var(--plaster);color:var(--ink);text-decoration:none}#screen .watch::before{content:'';border-left:14px solid var(--red);border-block:9px solid transparent}#screen .watch:hover{background:#fff}
+#sayings{flex:0 0 372px;min-height:0;background:#fffaf2;display:flex;flex-direction:column}#sayings a{color:var(--red)}#sayclose{align-self:flex-start;margin:8px 0 0 4px;color:var(--red)}
+#saybody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 20px}#saybody h2{margin:0 0 6px;font-size:24px;line-height:1.2;outline:0}#saybody p{margin:0 0 16px;font-weight:500}
+#saygrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#saygrid button{padding:0;background:var(--plaster);font-size:17px}#saygrid button:hover{background:#dccbb1}#saygrid button[aria-pressed=true]{background:var(--red);color:#fff}#saygrid .wide{grid-column:1/-1}
+#saynow{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 20px calc(12px + var(--in));background:var(--plaster)}#saynow p{flex:1;min-width:0;margin:0;font-size:18px}#saynow.on::after{content:'';order:1;flex:0 0 100%;margin-top:-8px}#saynow button{order:2;flex:1;background:var(--ink);color:#fff}#saynow button:hover{background:#4a3a2f}#saynow:not(.on) button{display:none}
 #art{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:64px 16px 24px;background:rgba(44,34,27,.86)}#art figure{margin:0;display:grid;justify-items:center;gap:12px}#art img{display:block;max-width:min(92vw,720px);max-height:calc(100vh - 170px);border-radius:6px;background:var(--plaster)}#art figcaption{background:var(--plaster);padding:10px 18px;border-radius:6px;text-align:center}#artyears{font-weight:500;margin-left:10px}#artclose{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));background:var(--plaster)}
+#main:has(#sayings:not([hidden])) :is(#hint,#pad){display:none}
 body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:hidden}
-@media(max-width:760px) and (orientation:portrait){#main{flex-direction:column}#shop{flex:0 0 56%}#shop .big{width:auto;height:190px;margin:auto}#main:has(#shop:not([hidden])) #pad{display:none}#main:has(#shop:not([hidden])) #hint{display:none}}
-@media(max-width:760px) and (orientation:landscape){#shop{flex-basis:46%}}
+@media(max-width:760px) and (orientation:portrait){#main{flex-direction:column}#shop,#sayings{flex:0 0 56%}#sayings{order:2}#shop .big{width:auto;height:190px;margin:auto}#main:has(#shop:not([hidden])) #pad{display:none}#main:has(#shop:not([hidden])) #hint{display:none}}
+@media(max-width:600px){#cap:has(#capsay:not([hidden])){flex-wrap:wrap;justify-content:center;width:calc(100% - 24px);gap:8px;padding:10px}#cap:has(#capsay:not([hidden])) p{flex:0 0 100%;text-align:center}#saynow{padding:8px 12px 8px 20px}#saynow.on::after{display:none}#saynow button{flex:none}}
+@media(max-height:480px){#saynow{padding-block:8px}#saynow.on::after{display:none}#saynow button{flex:none;padding:0 12px}#saynow p{font-size:16px}}
+@media(max-width:760px) and (orientation:landscape){#shop,#sayings{flex-basis:46%}}
 @media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -57,11 +67,15 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <p id="note" role="status"></p>
 <p id="hint">Drag to look. Click the floor or a jewellery case to walk there, or use the arrow keys.</p>
 <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
+<div id="screen" hidden></div>
 <div id="marks" aria-hidden="true"></div>
-<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capclose" type="button">Close</button></div>
+<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capsay" type="button" hidden>Watch his Smart Sayings</button><button id="capclose" type="button">Close</button></div>
 <button id="tag" type="button" hidden>View the pieces</button>
 </div>
 <aside id="shop" aria-label="Pieces in this showcase" hidden><button id="shopclose" type="button" aria-label="Close">Close</button><div id="shopbody"></div></aside>
+<aside id="sayings" aria-labelledby="saytitle" hidden><button id="sayclose" type="button">Back to the painting</button>
+<div id="saybody"><h2 id="saytitle" tabindex="-1">Smart Sayings</h2><p>Baruch Hadaya collected wise words, and shared them in these weekly videos.</p><div id="saygrid" role="group" aria-label="Choose a saying"></div></div>
+<div id="saynow"><p role="status" id="sayname"></p><span id="saylink"></span><button id="sayprev" type="button">Previous</button><button id="saynext" type="button">Next</button></div></aside>
 </div>
 <footer><nav id="places" aria-label="Places in the studio"></nav><button id="full" type="button">Full screen</button><button id="tour" type="button">Guided tour</button></footer>
 <div id="art" role="dialog" aria-modal="true" aria-labelledby="arttitle" hidden><button id="artclose" type="button">Close</button><figure><img alt=""><figcaption><b id="arttitle"></b><span id="artyears"></span></figcaption></figure></div>

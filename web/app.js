@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildStudio, V } from './scene.js';
 import { applyLight, mergeStatic } from './light.js';
 import { createShop, SHOWCASES } from './shop.js';
+import { createSayings } from './screen.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EYE = 1.6, R = .2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -113,8 +114,8 @@ $('tour').onclick = () => { if (touring) { stopTour(); auto = null; } else start
 const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
 const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
-addEventListener('keydown', e => { if (!photoBox.hidden) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') closeArt(); });
+addEventListener('keydown', e => { if (!photoBox.hidden) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (sayings.isOpen) sayings.close(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
@@ -149,7 +150,7 @@ function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; for (co
 // where a point (relative to the case centre) falls in the case picture, and back
 const caseUV = (c, h) => [.5 + (h.x * -c.n[1] + h.z * -c.n[0]) / c.w, .5 - h.y / c.hh];
 const casePoint = (c, [u, v]) => new THREE.Vector3((u - .5) * c.w * -c.n[1], (.5 - v) * c.hh, (u - .5) * c.w * -c.n[0]).add(V(...c.at));
-const toStage = p => { const q = p.project(cam); return q.z > 1 || Math.abs(q.x) > 1.05 || Math.abs(q.y) > 1.05 ? null : [(q.x + 1) / 2 * canvasEl.clientWidth, (1 - q.y) / 2 * canvasEl.clientHeight]; };
+const toStage = (p, m = 1.05) => { const q = p.project(cam); return q.z > 1 || Math.abs(q.x) > m || Math.abs(q.y) > m ? null : [(q.x + 1) / 2 * canvasEl.clientWidth, (1 - q.y) / 2 * canvasEl.clientHeight]; };
 const shop = createShop({
   onOpen: id => { stopTour(); auto = null; focus = { kase: S.cases.find(c => c.id === id), item: null, held: false }; $('note').classList.remove('on'); $('hint').classList.add('off'); },
   onPick: p => { if (focus) { focus.item = p; focus.held = false; } },
@@ -164,9 +165,12 @@ const badges = S.arts.map(a => {
 });
 function viewArt(a) {
   if (touring) stopTour(); const q = pos(nearest(...a.from));
-  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2]), done: () => { focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
+  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
 }
-function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement); focus = null; unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
+// the painting doubles as the screen for the Smart Sayings
+const sayings = createSayings({ onOpen: () => { $('cap').hidden = true; if (focus) focus.held = false; }, onClose: () => { if (!focus?.art) return; focus.held = false; $('cap').hidden = false; $('capsay').focus({ preventScroll: true }); } });
+$('capsay').onclick = sayings.open;
+function closeArt() { if (!focus?.art) return; const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.close(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
 $('capclose').onclick = closeArt;
 function showBadges() {
   for (const { a, b } of badges) {
@@ -192,22 +196,23 @@ function glowArrow(dt) {
   m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
 }
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
-  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
-  const tall = focus.item ? .3 : c.hh * (focus.art ? 1.45 : 1.12), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
+  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, focus.art && !sayings.isOpen ? .62 : .5]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
+  const tall = focus.item ? .3 : c.hh * (focus.art && !sayings.isOpen ? 1.45 : 1.12), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); if (focus?.art) return shop.tag(null); if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.isOpen) { const a = toStage(casePoint(focus.art, [0, 0]), 3), b = toStage(casePoint(focus.art, [1, 1]), 3); if (a && b) sayings.place(a, b); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
-  canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
+  canvasEl.style.cursor = !h ? 'grab' : h.art ? sayings.isOpen ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
   if (h.photo) return openPhoto(h.photo);
+  if (sayings.isOpen && h.art === focus?.art) return sayings.first();
   if (h.art) return focus?.art === h.art ? closeArt() : viewArt(h.art);
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
@@ -268,5 +273,5 @@ function frame(t) {
 const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); mergeStatic(S.root, S.door.group); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { arrow, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
