@@ -26,8 +26,16 @@ export const SHOWCASES = {
     ],
   },
   W2: {
-    title: 'Second showcase', groups: ['Necklaces'],
+    title: 'Second showcase', groups: ['Rings', 'Necklaces'],
+    unlisted: [[0.46, 0.148], [0.67, 0.165], [0.762, 0.29]], // a tap here opens nothing, rather than a neighbour
     items: [
+      { id: 'extra-narrow-ring', group: 'Rings', name: 'Extra Narrow Ring', here: '', price: 153, photos: 4, at: [0.228, 0.281], text: 'Unisex sterling silver (925) handmade hammered ring with Hebrew engraving.' },
+      { id: 'rolling-ring', group: 'Rings', name: 'Rolling Ring', here: '', price: 254, photos: 4, at: [[0.319, 0.271], [0.389, 0.153]], text: 'Unisex rolling sterling silver (925) handmade hammered ring with Hebrew engraving.' },
+      { id: 'classic-yeshiva-ring', group: 'Rings', name: 'Classic Yeshiva Ring', here: 'A wavy one and a wide one', price: 169, photos: 4, at: [[0.284, 0.226], [0.387, 0.202]], text: 'Unisex sterling silver (925) handmade hammered ring with Hebrew engraving.' },
+      { id: 'banks-ring', group: 'Rings', name: 'Banks Ring', here: 'Even and wavy', price: 169, photos: 4, at: [[0.474, 0.264], [0.637, 0.254]], text: 'Unisex sterling silver (925) handmade hammered ring with Hebrew engraving.' },
+      { id: 'banks-rolling-ring', group: 'Rings', name: 'Banks Rolling Ring', here: 'Two widths', price: 339, photos: 4, at: [[0.562, 0.26], [0.632, 0.21]], text: 'Unisex rolling sterling silver (925) handmade hammered ring with Hebrew engraving.' },
+      { id: 'pure-silver-ring', group: 'Rings', name: 'Pure Silver Ring', here: 'A wavy one set with a ruby, and a very wide wavy one', price: 373, photos: 4, at: [[0.571, 0.144], [0.736, 0.24]], text: 'Pure silver (999) handmade hammered ring with Hebrew engraving.' },
+      { id: 'forever-israel-ring', group: 'Rings', name: 'Forever Israel Ring', here: '', price: 441, photos: 4, at: [0.733, 0.193], text: 'Sterling silver (925) handmade ring with a cut-out Jerusalem design and Hebrew engraving.' },
       { id: 'flat-hollow-drop', group: 'Necklaces', name: 'Flat Hollow Drop', here: '', price: 220, photos: 4, at: [0.168, 0.468], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },
       { id: 'hollow-drop', group: 'Necklaces', name: 'Domed Hollow Drop', storeName: 'Hollow Drop', here: '', price: 220, photos: 3, at: [0.211, 0.558], text: 'Sterling silver (925) handmade hammered domed pendant with Hebrew engraving. Chain included.' },
       { id: 'heart-pieces', group: 'Necklaces', name: 'Heart Pieces', here: 'Two necklaces that join into one heart', price: 186, photos: 4, at: [[0.277, 0.673], [0.315, 0.698]], text: 'Sterling silver (925) handmade hammered flat pendant with Hebrew engraving. Chain included.' },

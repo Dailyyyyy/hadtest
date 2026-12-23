@@ -44,7 +44,7 @@ export function createShop({ onOpen, onPick, onClose }) {
   return {
     open, close, pick, get kase() { return kase; }, get item() { return item; },
     // the piece nearest to a tap, in case-picture coordinates
-    hit(u, v, ratio) { let b = null, B = .16; for (const p of SHOWCASES[kase].items) for (const at of spots(p)) { const e = Math.hypot(at[0] - u, (at[1] - v) * ratio); if (e < B) { B = e; b = p; } } return b; },
+    hit(u, v, ratio) { let b = null, B = .16; for (const p of SHOWCASES[kase].items) for (const at of spots(p)) { const e = Math.hypot(at[0] - u, (at[1] - v) * ratio); if (e < B) { B = e; b = p; } } return (SHOWCASES[kase].unlisted || []).some(q => Math.hypot(q[0] - u, (q[1] - v) * ratio) < B) ? null : b; },
     // move the markers with the camera; project returns stage pixels or null
     place(project) { for (const d of dots) { const p = project(d.at); d.el.hidden = !p; if (p) d.el.style.transform = `translate(${p[0]}px,${p[1]}px)`; } },
     tag(p, id) { tag.hidden = !p; if (p) { tag.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; tag.onclick = () => tag.dispatchEvent(new CustomEvent('visit', { bubbles: true, detail: id })); } },
