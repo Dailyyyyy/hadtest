@@ -181,15 +181,16 @@ $('capsay').onclick = sayings.open;
 let voice = null; const hush = () => { voice?.pause(); };
 function storyButtons() {
   const story = !!focus?.art?.story && !sayings.item, reads = !!focus?.art?.book;
-  $('capplay').hidden = $('caplink').hidden = !story && !reads; $('caphear').hidden = !story; $('cap').classList.toggle('many', story || reads);
-  $('capplay').textContent = reads ? 'Open the book' : sayings.canPlay(STORY) ? 'Play the story' : 'Watch on Vimeo'; $('capplay').href = reads ? BOOK.page : STORY.url;
+  // playing here is a button and never a link: some hosts open a link's page even when the click is handled
+  const here = reads || sayings.canPlay(STORY); $('capplay').hidden = !(story || reads) || !here; $('capwatch').hidden = !story || here; $('caplink').hidden = !story && !reads; $('caphear').hidden = !story; $('cap').classList.toggle('many', story || reads);
+  $('capplay').textContent = reads ? 'Open the book' : 'Play the story';
   $('caplink').textContent = reads ? 'Get the iPhone app' : 'Read about it'; $('caplink').href = reads ? BOOK.app : STORY.page;
 }
 // Hadaya's Book: it comes out of the rack and opens over the studio
-const BOOK = { page: 'https://hadayajewelry.com/pages/hadayas-book', app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
+const BOOK = { app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
 const book = createBook({ still, onClose: () => { mouse = null; if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
 const openBook = () => { const c = focus.art, a = toStage(casePoint(c, [0, 0]), 4), b = toStage(casePoint(c, [1, 1]), 4); keys.clear(); book.open(a && b ? [...a, ...b] : null); };
-$('capplay').onclick = e => { hush(); if (focus?.art?.book) { e.preventDefault(); return openBook(); } if (sayings.canPlay(STORY)) { e.preventDefault(); sayings.pick(STORY); } };
+$('capwatch').onclick = hush; $('capplay').onclick = () => { hush(); if (focus?.art?.book) return openBook(); sayings.pick(STORY); };
 $('caphear').onclick = () => {
   if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
   if (voice.paused) { voice.currentTime = 0; voice.play().catch(() => say('The recording could not be played here')); } else hush();
