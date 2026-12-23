@@ -15,6 +15,8 @@ for(const [id,v,cap] of [['wall',[-.1,-3.3,-.6,1.4,-4.5],'Wailing Wall | by Baru
  await p.evaluate(v=>put(...v),v);const c=await p.evaluate(id=>{const a=studio.S.arts.find(a=>a.id==id),m=document.getElementById('see-'+id).getBoundingClientRect();return [m.x+m.width/2,m.y+m.height/2]},id);
  await tap(c[0],c[1]-60);await p.evaluate(()=>run(330));q=await st();ok(q.art==id,'tap on the piece '+id,q);await p.keyboard.press('Escape');await p.evaluate(()=>run(60));q=await st();ok(!q.art&&!q.cap,'escape '+id,q);
  await p.evaluate(v=>put(...v),v);await p.click('#see-'+id);await p.evaluate(()=>run(330));await p.click('#place-1');await p.evaluate(()=>run(400));q=await st();ok(!q.art&&!q.cap&&!q.walking,'leaving closes '+id,q)}
+// the framed photograph below the painting opens larger
+await p.evaluate(()=>{put(.02,3.42,1.86,1.35,3.64)});await tap(box.width/2,box.height/2);ok(await p.isVisible('#art')&&(await p.innerText('#art figcaption')).replace(/\s+/g,' ')=='Baruch Hadaya 1950–2017'||await p.isVisible('#art')&&/Baruch Hadaya\s*1950–2017/.test(await p.innerText('#art figcaption')),'photo opens',await p.innerText('#art figcaption').catch(()=>0));await shot('photo');await p.keyboard.press('Escape');ok(!await p.isVisible('#art'),'photo closes',0);
 await p.evaluate(()=>document.getElementById('tour').click());await p.evaluate(()=>run(500));ok(await p.$$eval('.badge',b=>b.every(x=>x.hidden)),'badges hidden on tour',0);
 console.log(name,JSON.stringify(bad));await b.close()};
 await Promise.all([run('desk',{viewport:{width:1100,height:680}}),run('phone',devices['iPhone 13'])]);s.close()})()
