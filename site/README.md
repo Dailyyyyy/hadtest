@@ -7,6 +7,8 @@ A finished static website. There is nothing to build or install, and it needs no
 
 ## 1. Host `tour/`
 
+Production is connected to Cloudflare Pages at https://hadaya-studio-tour-git.pages.dev/ (branch `claude/sleepy-cori-gl860p`, static output `site/tour`, no build command). Push the updated finished package to this branch to redeploy. The Shopify page at https://hadayajewelry.com/pages/studio-tour should use the matching embed; keep it out of navigation until the owner approves. The tour host uses a noindex header during this link-only review.
+
 Any static web host over https will do. Agree the host and the address with the owner first.
 
 - It cannot live in the Shopify theme or Shopify Files: the tour needs its folders of modules and data kept together at their relative paths. Host it separately and embed it.
