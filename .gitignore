@@ -3,3 +3,4 @@ dev/t_*/
 t_*.jpg
 node_modules/
 __pycache__/
+web/videos/

@@ -165,6 +165,7 @@ const badges = S.arts.map(a => {
   b.onclick = () => viewArt(a); $('stage').insertBefore(b, $('cap')); return { a, b };
 });
 function viewArt(a) {
+  if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
   go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; storyButtons(); $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
 }
