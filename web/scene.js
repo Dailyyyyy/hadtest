@@ -408,6 +408,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], door: 1 },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
+    { id: 'book', title: "Hadaya's Book", by: 'Quotes in Hebrew and English, and two games', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
   return { root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

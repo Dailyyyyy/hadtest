@@ -5,6 +5,7 @@ import { applyLight, mergeStatic } from './light.js';
 import { createShop, SHOWCASES } from './shop.js';
 import { createSayings } from './screen.js';
 import { STORY } from './sayings.js';
+import { createBook } from './book.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EYE = 1.6, R = .2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -115,8 +116,8 @@ $('tour').onclick = () => { if (touring) { stopTour(); auto = null; } else start
 const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
 const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
-addEventListener('keydown', e => { if (!photoBox.hidden) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else closeArt(); } });
+addEventListener('keydown', e => { if (!photoBox.hidden || book.isOpen) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
@@ -178,13 +179,22 @@ const sayings = createSayings({
 $('capsay').onclick = sayings.open;
 // the framed story: its video, a recording of Baruch Hadaya, and its page on the store's website
 let voice = null; const hush = () => { voice?.pause(); };
-function storyButtons() { const on = !!focus?.art?.story && !sayings.item; for (const id of ['capplay', 'caphear', 'caplink']) $(id).hidden = !on; $('capplay').textContent = sayings.canPlay(STORY) ? 'Play the story' : 'Watch on Vimeo'; $('cap').classList.toggle('many', on); }
-$('capplay').href = STORY.url; $('capplay').onclick = e => { hush(); if (sayings.canPlay(STORY)) { e.preventDefault(); sayings.pick(STORY); } };
+function storyButtons() {
+  const story = !!focus?.art?.story && !sayings.item, reads = !!focus?.art?.book;
+  $('capplay').hidden = $('caplink').hidden = !story && !reads; $('caphear').hidden = !story; $('cap').classList.toggle('many', story || reads);
+  $('capplay').textContent = reads ? 'Open the book' : sayings.canPlay(STORY) ? 'Play the story' : 'Watch on Vimeo'; $('capplay').href = reads ? BOOK.page : STORY.url;
+  $('caplink').textContent = reads ? 'Get the iPhone app' : 'Read about it'; $('caplink').href = reads ? BOOK.app : STORY.page;
+}
+// Hadaya's Book: it comes out of the rack and opens over the studio
+const BOOK = { page: 'https://hadayajewelry.com/pages/hadayas-book', app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
+const book = createBook({ still, onClose: () => { mouse = null; if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
+const openBook = () => { const c = focus.art, a = toStage(casePoint(c, [0, 0]), 4), b = toStage(casePoint(c, [1, 1]), 4); keys.clear(); book.open(a && b ? [...a, ...b] : null); };
+$('capplay').onclick = e => { hush(); if (focus?.art?.book) { e.preventDefault(); return openBook(); } if (sayings.canPlay(STORY)) { e.preventDefault(); sayings.pick(STORY); } };
 $('caphear').onclick = () => {
   if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
   if (voice.paused) { voice.currentTime = 0; voice.play().catch(() => say('The recording could not be played here')); } else hush();
 };
-function closeArt() { if (!focus?.art) return; hush(); const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
+function closeArt() { if (!focus?.art) return; hush(); book.close(); const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
 $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
@@ -218,7 +228,7 @@ function turnStory(dt) {
 }
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
   // the story fills the part of the view above its caption, whatever the caption's height
-  const above = focus.art?.story && !sayings.item, low = above ? Math.min(.6, ($('cap').offsetHeight + 24) / canvasEl.clientHeight) : 0, high = above ? Math.max(focus.art.hh * 1.1 / (1 - low), focus.art.w * 1.12 / cam.aspect) : 0;
+  const above = (focus.art?.story || focus.art?.book) && !sayings.item, low = above ? Math.min(.6, ($('cap').offsetHeight + 24) / canvasEl.clientHeight) : 0, high = above ? Math.max(focus.art.hh * 1.1 / (1 - low), focus.art.w * 1.12 / cam.aspect) : 0;
   const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, !focus.art || focus.art.sayings || sayings.item ? .5 : above ? .5 + high * low / 2 / c.hh : .62]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
   if (focus.art?.screen && sayings.item) { const [w, h] = focus.art.screen, f = 2 * Math.atan(Math.max(h * 1.8, w * 1.2 / cam.aspect) / 2 / l) * 180 / Math.PI; me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix(); return; }
   const tall = above ? high : focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
@@ -231,12 +241,13 @@ function overlay() {
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
-  canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && h.art.sayings ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
+  canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
   if (h.photo) return openPhoto(h.photo);
   if (focus?.art?.sayings && h.art === focus.art) return sayings.main();
+  if (focus?.art?.book && h.art === focus.art) return openBook();
   if (h.art) return focus?.art === h.art ? closeArt() : viewArt(h.art);
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
