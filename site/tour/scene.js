@@ -137,7 +137,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   for (const [a, b] of [[D.x0, xL], [xR, D.x1]]) for (const h of [.12, .84, 1.12]) bar(a, h, b, h, null, h == .12 ? .16 : .06);
   for (let i = 0; i < 24; i++) { const p = i / 24 * PI, q = (i + 1) / 24 * PI, a = V(dc - dw * cos(p), 1.72 + .74 * sin(p), D.d), b = V(dc - dw * cos(q), 1.72 + .74 * sin(q), D.d); rod(a, b, .03, frame); }
   { const s = new THREE.Shape(); s.moveTo(D.x0, 0); s.lineTo(D.x1, 0); s.lineTo(D.x1, 1.72); s.absellipse(dc, 1.72, dw, .74, 0, PI); const g = add(new THREE.ShapeGeometry(s, 24), glass, V(0, 0, D.d + .001)); g.visible = true; }
-  solids.push([D.x0, D.d, xL, D.d], [xR, D.d, D.x1, D.d]); const door = { group: doorG, open: 0, target: 0, solid: [xL, D.d, xR, D.d] };
+  solids.push([D.x0, D.d, xL, D.d], [xR, D.d, D.x1, D.d]); const door = { group: doorG, open: 0, target: 0, way: 1, solid: [xL, D.d, xR, D.d], at: [dc, 1.24, D.d], w: D.x1 - D.x0, h: 2.4, d: D.d }; // way: which side it swings to, 1 is into the shop
 
   // ---------- entrance hall + corridor ----------
   const b1 = { x0: -1.17, x1: 1.42, s: 1.88, t: 2.86 }, b2 = { x0: -1.45, x1: 1.86, s: 2.2, t: 3.05 };
@@ -331,6 +331,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   solids.push([-1.05, 1.02, -1.05, 1.26]);
 
   // ---------- armchairs + glass table ----------
+  const low = s => Object.assign(s, { low: 1 }); // furniture one can see over
   function armchair(x, d, ry) {
     const g = new THREE.Group(); g.position.copy(V(x, 0, d)); g.rotation.y = ry; g.scale.setScalar(.94); root.add(g); // faces +z
     const rb = (w, h, dd, r, m, X, Y, Z, rx) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, dd, 4, r), m); o.position.set(X, Y, Z); o.rotation.x = rx; g.add(o); };
@@ -338,10 +339,10 @@ export function buildStudio({ loadTex, onMirror = true }) {
     const rod2 = (a, b, r, r2) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), v = B.clone().sub(A), o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, v.length(), 8, 2), black); o.position.copy(A.add(B).multiplyScalar(.5)); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); g.add(o); };
     for (const s of [-1, 1]) { rod2([s * .3, 0, .33], [s * .23, .32, .2], .012, .022); rod2([s * .29, 0, -.36], [s * .23, .32, -.18], .012, .022); rod2([s * .27, .3, .1], [s * .33, .55, .16], .02, .016); rod2([s * .27, .32, -.2], [s * .32, .57, -.16], .018, .014);
       const arm = new THREE.Shape(); arm.moveTo(-.02, -.28); arm.quadraticCurveTo(-.045, .1, -.055, .22); arm.quadraticCurveTo(-.03, .34, .02, .31); arm.quadraticCurveTo(.05, .2, .025, -.28); const o = new THREE.Mesh(new THREE.ExtrudeGeometry(arm, { depth: .022, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, curveSegments: 10 }), black); o.rotation.x = PI / 2; o.scale.x = -s; o.position.set(s * .33, .585, .02); g.add(o); }
-    const c = cos(ry), q = sin(ry), k = [[-.32, -.34], [.32, -.34], [.32, .36], [-.32, .36]].map(([X, Z]) => [x + X * c + Z * q, d - (-X * q + Z * c)]); k.forEach((p, i) => solids.push([...p, ...k[(i + 1) % 4]]));
+    const c = cos(ry), q = sin(ry), k = [[-.32, -.34], [.32, -.34], [.32, .36], [-.32, .36]].map(([X, Z]) => [x + X * c + Z * q, d - (-X * q + Z * c)]); k.forEach((p, i) => solids.push(low([...p, ...k[(i + 1) % 4]])));
   }
   armchair(-.3, 1.34, PI / 2 + .26); armchair(-.34, 2.86, PI / 2 - .05);
-  { const x = -.58, d = 2.12, s = .17; const o = box(x, .5, d, .4, .012, .4, M2(0x9fb8ae)); for (const i of [-1, 1]) for (const j of [-1, 1]) { rod(V(x + i * s, .5, d + j * s), V(x + i * (s - .03), .28, d + j * (s - .03)), .011, steel); rod(V(x + i * (s - .03), .28, d + j * (s - .03)), V(x + i * (s + .015), 0, d + j * (s + .015)), .011, steel, .008); } for (const i of [-1, 1]) { rod(V(x - s, .485, d + i * s), V(x + s, .485, d + i * s), .009, steel); rod(V(x + i * s, .485, d - s), V(x + i * s, .485, d + s), .009, steel); } solids.push([x - .23, d - .23, x + .23, d - .23], [x + .23, d - .23, x + .23, d + .23], [x + .23, d + .23, x - .23, d + .23]); }
+  { const x = -.58, d = 2.12, s = .17; const o = box(x, .5, d, .4, .012, .4, M2(0x9fb8ae)); for (const i of [-1, 1]) for (const j of [-1, 1]) { rod(V(x + i * s, .5, d + j * s), V(x + i * (s - .03), .28, d + j * (s - .03)), .011, steel); rod(V(x + i * (s - .03), .28, d + j * (s - .03)), V(x + i * (s + .015), 0, d + j * (s + .015)), .011, steel, .008); } for (const i of [-1, 1]) { rod(V(x - s, .485, d + i * s), V(x + s, .485, d + i * s), .009, steel); rod(V(x + i * s, .485, d - s), V(x + i * s, .485, d + s), .009, steel); } solids.push(low([x - .23, d - .23, x + .23, d - .23]), low([x + .23, d - .23, x + .23, d + .23]), low([x + .23, d + .23, x - .23, d + .23])); }
 
   // ---------- mirror wall ----------
   const nb = [.06, -1], bx = (x) => BK(x);
@@ -402,10 +403,10 @@ export function buildStudio({ loadTex, onMirror = true }) {
   for (const [x, d] of [[-2.5, 4.1], [-4.0, 4.1]]) { const o = add(new THREE.PlaneGeometry(.9, .16), glow(0xf1f6ff, 15), V(x, 2.9, d)); o.rotation.x = PI / 2; }
 
   { const m = new THREE.MeshBasicMaterial({ color: 0x7d7264 }); m.userData.thin = 1; const o = add(new THREE.BoxGeometry(D.x1 - D.x0 + .06, .06, .05), m, V((D.x0 + D.x1) / 2, -.032, -4.96)); o.userData.thin = 1; } // door sill
-  // pieces to look at closely, with a caption. `door` marks the ones the open front door would cover
+  // pieces to look at closely, with a caption
   const arts = [
-    { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05], door: 1 },
-    { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], door: 1 },
+    { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05] },
+    { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05] },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
     { id: 'book', title: "Hadaya's Book", by: 'Quotes in Hebrew and English, and two games', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },

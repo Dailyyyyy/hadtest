@@ -38,6 +38,7 @@ The finished package, with hosting and embedding instructions, is in `site/`. Th
 ## Tests
 
     node dev/test.js logic   # every route between stops, every case reachable
+    node dev/door.js         # the front door opens only when clicked, and the Zoola window hotspot
     node dev/shop.js         # every piece opens from the list and from the case
     node dev/walk.js         # random walking never crosses a wall, and the full tour
     node dev/look.js out.jpg "x,d,targetx,height,targetd"   # picture from any spot

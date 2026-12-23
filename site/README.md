@@ -11,6 +11,7 @@ Any static web host over https will do. Agree the host and the address with the 
 
 - It cannot live in the Shopify theme or Shopify Files: the tour needs its folders of modules and data kept together at their relative paths. Host it separately and embed it.
 - Cloudflare Pages fits: every file is under its 25 MiB limit. On Netlify's free plan the monthly traffic allowance is small for this much video.
+- Cloudflare Pages connected to this repository: no framework, empty build command, build output directory `site/tour`. It then updates by itself at every push to the branch.
 - The host must not send `X-Frame-Options` or a `frame-ancestors` rule that shuts out the store's address.
 - It should answer range requests (206) for `.mp4`. Safari wants them. Without them the tour downloads a whole video before playing it, so long ones start late. Check with:
   `curl -s -o /dev/null -D - -H "Range: bytes=0-99" https://ADDRESS/videos/01.mp4`
@@ -29,6 +30,7 @@ For link previews, add to the head of `tour/index.html`:
 ## 3. Check on the real page, on an iPhone and a computer
 
 - The button opens the tour, and both ways back return to the same page.
+- The front door stays shut until it is clicked, and shuts again behind the visitor.
 - The painting by the Zoola plays the memorial video, and Smart Sayings plays from its list.
 - The framed Gam Ze Yaavor story plays inside its frame, with no new tab.
 - Hadaya's Book, in the rack by the mirror, opens and closes.

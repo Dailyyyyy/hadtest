@@ -101,7 +101,25 @@ places.forEach((p, i) => { const b = document.createElement('button'); b.type = 
 function mark(p) { [...nav.children].forEach((b, i) => { const on = places[i] === p; b.toggleAttribute('aria-current', on); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: still ? 'auto' : 'smooth' }); }); }
 let noteT = 0; function say(t, d = 4.5) { $('note').textContent = t; $('note').classList.toggle('on', !!t); noteT = d; }
 
+// The front door stays shut. It opens only for a walk that goes through it (a click on the door, a place, the tour),
+// swings away from the visitor, and shuts behind them.
+const side = d => d > S.door.d ? 1 : -1, CLEAR = .95;
+function doorstep(p) {
+  const off = p.d - S.door.d, here = side(me.d); if (Math.abs(p.x - S.door.at[0]) > 1) return p;
+  if (Math.abs(off) < .25) return { ...p, d: S.door.d + here * .25 };
+  return side(p.d) !== here && Math.abs(off) < CLEAR ? { ...p, d: S.door.d + side(p.d) * CLEAR } : p;
+}
+function throughDoor() { const s = -side(me.d); go({ x: S.door.at[0], d: S.door.d + s * 1.05, yaw: s > 0 ? 0 : Math.PI, pitch: -.04 }); }
+function moveDoor(dt) {
+  const dr = S.door, off = me.d - dr.d, ahead = !!auto && auto.path.some(q => side(q.d) !== side(me.d));
+  if (ahead && dr.open < .02) dr.way = -side(me.d);
+  const leaving = !!auto && auto.path.length > 0 && dr.open > 0 && side(me.d) === dr.way && Math.abs(off) < CLEAR - .1 && Math.abs(me.x - dr.at[0]) < 1.2;
+  dr.target = ahead && Math.hypot(off, me.x - dr.at[0]) < 2.2 || leaving ? 1 : 0;
+  dr.open += clamp(dr.target - dr.open, -dt * 1.1, dt * 1.1); const o = dr.open; dr.group.rotation.y = dr.way * 1.62 * o * o * (3 - 2 * o);
+}
+
 function go(p) {
+  p = doorstep(p);
   closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
   $('hint').classList.add('off'); mark(places.find(q => q.name === p.name) || null); if (p.note) say(p.note);
   if (still) { me.x = p.x; me.d = p.d; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
@@ -143,12 +161,14 @@ function pick(e) {
     const n = new THREE.Vector3(a.n[0], 0, -a.n[1]), p = V(...a.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt) continue;
     const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < a.hh / 2 && Math.hypot(h.x, h.z) < a.w / 2 && sees(o, p, t)) { best = { photo: a }; bt = t; }
   }
+  { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
+  { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
   if (d.y < -.01) { const t = -o.y / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
   return best;
 }
 const crossing = (o, bx, bd) => S.solids.reduce((m, s) => { const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
 const open = (o, x, d) => crossing(o, x, d) > .99; // nothing solid between the visitor and that bit of floor
-function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; for (const s of S.solids) { const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
+function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; for (const s of S.solids) { if (s.low && p.y > .6) continue; const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
 // where a point (relative to the case centre) falls in the case picture, and back
 const caseUV = (c, h) => [.5 + (h.x * -c.n[1] + h.z * -c.n[0]) / c.w, .5 - h.y / c.hh];
 const casePoint = (c, [u, v]) => new THREE.Vector3((u - .5) * c.w * -c.n[1], (.5 - v) * c.hh, (u - .5) * c.w * -c.n[0]).add(V(...c.at));
@@ -165,6 +185,21 @@ const badges = S.arts.map(a => {
   b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7v6M7 10h6"/></svg>';
   b.onclick = () => viewArt(a); $('stage').insertBefore(b, $('cap')); return { a, b };
 });
+// two more, that take the visitor somewhere: through the front door, and into the window seat
+const NOOK = { at: [1.84, .72, 3.62], w: 1.5 }, sit = () => go(places.find(p => p.name === 'Zoola window'));
+const ways = [['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'badge'; b.id = 'to-' + id; b.hidden = true; b.title = label; b.setAttribute('aria-label', label);
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+  b.onclick = () => { if (touring) stopTour(); act(); canvasEl.focus({ preventScroll: true }); }; $('stage').insertBefore(b, $('cap')); return { id, b };
+});
+function showWays() {
+  const free = !focus && !touring && !auto;
+  for (const { id, b } of ways) {
+    const at = id === 'door' ? S.door.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
+    if (free && (id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
+    b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
+  }
+}
 function viewArt(a) {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
@@ -200,7 +235,7 @@ $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
     const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
-    if (!focus && !touring && !auto && l < 3.4 && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
+    if (!focus && !touring && !auto && l < 3.4 && side(me.d) === side(a.at[2]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
@@ -236,7 +271,7 @@ function lookAtCase(dt) { // ease towards the case, or closer to the chosen piec
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); showWays(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) q[0] = clamp(q[0], 84, canvasEl.clientWidth - 84); return shop.tag(q, c.id); } }
   shop.tag(null);
 }
@@ -246,6 +281,8 @@ function hover() {
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
+  if (h.door) return throughDoor();
+  if (h.nook) return sit();
   if (h.photo) return openPhoto(h.photo);
   if (focus?.art?.sayings && h.art === focus.art) return sayings.main();
   if (focus?.art?.book && h.art === focus.art) return openBook();
@@ -284,7 +321,7 @@ function update(dt) {
     const t = auto.path[0];
     if (t) {
       const dx = t.x - me.x, dd = t.d - me.d, l = Math.hypot(dx, dd), last = auto.path.length === 1; auto.v = Math.min(auto.v + dt * 2.2, 1.35, last ? .25 + l * 1.7 : 9);
-      const waits = S.door.open < .55 && Math.sign(me.d + 4.95) !== Math.sign(t.d + 4.95) && Math.abs(me.d + 4.95) < 1; // let the door open first
+      const waits = S.door.open < .55 && side(me.d) !== side(t.d) && Math.abs(me.d - S.door.d) < 1; // let the door open first
       if (!waits) { const m = Math.min(l, auto.v * dt); if (l > 1e-4) { me.x += dx / l * m; me.d += dd / l * m; } moving = 1; if (l < .03) auto.path.shift(); }
       const ends = last && auto.yaw !== undefined && l < 1.0; me.yaw = turn(me.yaw, ends ? auto.yaw : Math.atan2(dx, dd), 1 - Math.exp(-dt * (ends ? 3.2 : 2.6))); me.pitch += ((ends ? auto.pitch : -.04) - me.pitch) * (1 - Math.exp(-dt * 2.5));
     } else if (auto.yaw !== undefined) { me.yaw = turn(me.yaw, auto.yaw, 1 - Math.exp(-dt * 4)); me.pitch += (auto.pitch - me.pitch) * (1 - Math.exp(-dt * 4)); if (Math.abs(turn(0, auto.yaw - me.yaw, 1)) < .004) { const d = auto.done; sitAt = auto.eye; auto = null; d?.(); } }
@@ -293,8 +330,7 @@ function update(dt) {
   { const near = auto ? auto.path.length < 2 && (!auto.path[0] || Math.hypot(auto.path[0].x - me.x, auto.path[0].d - me.d) < .7) : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
   turnStory(dt); if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
-  const near = Math.abs(me.d + 4.95) < 1.75 && Math.abs(me.x + .15) < 1.5; S.door.target = near && !focus?.art?.door ? 1 : 0; // shut it while a carving is viewed, or it would cover one
-  S.door.open += clamp(S.door.target - S.door.open, -dt * 1.1, dt * 1.1); const o = S.door.open; S.door.group.rotation.y = 1.62 * o * o * (3 - 2 * o);
+  moveDoor(dt);
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
