@@ -1,0 +1,28 @@
+<!-- Hadaya studio tour. The 3D loads only after the visitor presses the picture, so the page itself stays fast. -->
+<div class="hadaya-tour">
+  <button type="button" class="hadaya-tour-open"><img src="TOUR_ADDRESS/thumb.jpg" alt="Inside the Hadaya studio" loading="lazy"><span>Walk through the studio</span></button>
+</div>
+<style>
+.hadaya-tour-open{position:relative;display:block;width:100%;max-width:1200px;margin:0 auto;padding:0;border:0;border-radius:10px;overflow:hidden;background:#c9b9a3;cursor:pointer}
+.hadaya-tour-open img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.hadaya-tour-open span{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);padding:14px 26px;border-radius:6px;background:#9b1131;color:#fff;font:600 18px/1.3 "Open Sans",system-ui,sans-serif;white-space:nowrap}
+.hadaya-tour-open:hover span{background:#7d0d27}.hadaya-tour-open:focus-visible{outline:3px solid #9b1131;outline-offset:3px}
+.hadaya-tour-view{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#2c221b}
+.hadaya-tour-view button{align-self:flex-start;min-height:44px;padding:0 18px;border:0;background:none;color:#fff;font:600 16px/1 "Open Sans",system-ui,sans-serif;cursor:pointer}
+.hadaya-tour-view iframe{flex:1;min-height:0;width:100%;border:0}
+</style>
+<script>
+(function () {
+  var box = document.currentScript.parentNode.querySelector('.hadaya-tour:not([data-on])') || document.querySelector('.hadaya-tour:not([data-on])'); if (!box) return; box.dataset.on = 1;
+  var open = box.querySelector('button'), view = null, page = '';
+  function close() { if (!view) return; view.remove(); view = null; document.documentElement.style.overflow = page; open.focus(); }
+  open.onclick = function () {
+    if (view) return; view = document.createElement('div'); view.className = 'hadaya-tour-view'; view.setAttribute('role', 'dialog'); view.setAttribute('aria-label', 'Hadaya studio tour');
+    var back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back to the shop'; back.onclick = function () { close(); if (history.state && history.state.hadayaTour) history.back(); };
+    var f = document.createElement('iframe'); f.title = 'Hadaya studio tour'; f.allow = 'autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.src = 'TOUR_ADDRESS/';
+    view.append(back, f); document.body.append(view); page = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; f.focus();
+    history.pushState({ hadayaTour: 1 }, ''); // the phone's Back button leaves the tour, not the page
+  };
+  addEventListener('popstate', close);
+})();
+</script>

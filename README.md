@@ -29,6 +29,12 @@ The lighting file matches the scene vertex by vertex. After adding, moving or re
 
 Labels and notes are plain text in `web/scene.js` and `web/app.js`, and can be edited without rebuilding.
 
+## On its own website
+
+    sh dev/site.sh https://tour.example.com small-main.mp4
+
+makes `dist/tour`, a folder for any web host, and `dist/embed.html`, the piece to paste into a page of the store. `dev/site.js` tests the two together.
+
 ## Tests
 
     node dev/test.js logic   # every route between stops, every case reachable
