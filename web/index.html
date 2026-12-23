@@ -28,7 +28,8 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #bar{width:min(260px,60vw);height:6px;border-radius:3px;background:#d6c4a8;overflow:hidden}#fill{height:100%;width:4%;background:var(--red);transition:width .2s}
 #marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #marks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff}#marks i.dim{opacity:0}
-#marks i.on{left:-34px;top:-34px;width:68px;height:68px;background:none;border-width:3px}
+@media(max-width:600px){#marks i{left:-5px;top:-5px;width:10px;height:10px;border-width:1px}}
+#marks i.on{left:-34px;top:-34px;width:68px;height:68px;background:none;border-width:3px}#marks i.on.many{left:-20px;top:-20px;width:40px;height:40px}@media(max-width:600px){#marks i.on.many{left:-13px;top:-13px;width:26px;height:26px;border-width:2px}}
 #tag{position:absolute;left:0;top:0;background:var(--red);color:#fff}#tag:hover{background:#7d0d27}
 #stage .badge{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
 .badge svg{box-sizing:content-box;padding:7px;border-radius:50%;background:rgba(239,227,208,.9);transition:background .2s}.badge:hover svg{background:#fff}

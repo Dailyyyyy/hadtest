@@ -3,6 +3,8 @@ import { SHOWCASES, STORE, asOf } from './products.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 export { SHOWCASES };
+export const spots = p => Array.isArray(p.at[0]) ? p.at : [p.at];
+const photo = (p, i) => `shop/${p.pictures || p.id}-${i}.jpg`;
 
 export function createShop({ onOpen, onPick, onClose }) {
   const panel = $('shop'), body = $('shopbody'), marks = $('marks'), tag = $('tag');
@@ -15,7 +17,7 @@ export function createShop({ onOpen, onPick, onClose }) {
     for (const g of c.groups) {
       const ul = el('ul'); body.append(el('h3', { textContent: g }), ul);
       for (const p of c.items.filter(p => p.group === g)) {
-        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p) }, el('img', { src: `shop/${p.id}-1.jpg`, alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: '$' + p.price }));
+        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p) }, el('img', { src: photo(p, 1), alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: p.offline ? 'Not online' : '$' + p.price }));
         b.dataset.id = p.id; if (p.id === focusId) back = b; ul.append(el('li', {}, b));
       }
     }
@@ -23,17 +25,18 @@ export function createShop({ onOpen, onPick, onClose }) {
   }
   function pick(p) {
     item = p; body.textContent = '';
-    const big = el('img', { className: 'big', src: `shop/${p.id}-1.jpg`, alt: p.name + ', photo 1', width: 555, height: 540 }), thumbs = el('div', { className: 'thumbs' });
-    for (let i = 1; i <= p.photos; i++) { const b = el('button', { type: 'button', onclick: () => { big.src = `shop/${p.id}-${i}.jpg`; big.alt = `${p.name}, photo ${i}`; [...thumbs.children].forEach(t => t.setAttribute('aria-pressed', t === b)); } }, el('img', { src: `shop/${p.id}-${i}.jpg`, alt: `Photo ${i}`, width: 64, height: 62 })); b.setAttribute('aria-pressed', i === 1); thumbs.append(b); }
+    const big = el('img', { className: 'big', src: photo(p, 1), alt: p.offline ? 'The Domed Heart in a larger size' : p.name + ', photo 1', width: 555, height: 540 }), thumbs = el('div', { className: 'thumbs' });
+    for (let i = 1; i <= p.photos; i++) { const b = el('button', { type: 'button', onclick: () => { big.src = photo(p, i); big.alt = `${p.name}, photo ${i}`; [...thumbs.children].forEach(t => t.setAttribute('aria-pressed', t === b)); } }, el('img', { src: photo(p, i), alt: `Photo ${i}`, width: 64, height: 62 })); b.setAttribute('aria-pressed', i === 1); thumbs.append(b); }
     const h = el('h2', { textContent: p.name, tabIndex: -1 });
-    body.append(el('button', { type: 'button', className: 'back', textContent: 'All pieces in this case', onclick: () => list(p.id) }), h, el('p', { className: 'amount', textContent: `$${p.price}` }), big, thumbs, el('p', { textContent: p.text }));
+    body.append(el('button', { type: 'button', className: 'back', textContent: 'All pieces in this case', onclick: () => list(p.id) }), h, el('p', { className: 'amount', textContent: p.offline ? 'Not available online' : `$${p.price}` }), big, ...(p.photos > 1 ? [thumbs] : []), el('p', { textContent: p.text }));
     if (p.here) body.append(el('p', {}, el('b', { textContent: 'In this case: ' }), p.here));
-    body.append(el('a', { className: 'buy', href: STORE + p.id, target: '_blank', rel: 'noopener', textContent: 'Choose options on hadayajewelry.com' }), el('p', { className: 'fine', textContent: `Store price in US dollars on ${asOf}. Your price depends on the options you choose.` }));
+    if (p.offline) body.append(el('p', { className: 'fine', textContent: p.offline }));
+    else body.append(el('a', { className: 'buy', href: STORE + p.id, target: '_blank', rel: 'noopener', textContent: 'Choose options on hadayajewelry.com' }), el('p', { className: 'fine', textContent: `Store price in US dollars on ${asOf}. Your price depends on the options you choose.` }));
     paint(); show(h); onPick(p);
   }
   const paint = () => dots.forEach(d => { d.el.classList.toggle('on', d.item === item); d.el.classList.toggle('dim', !!item && d.item !== item); });
   function open(id) {
-    kase = id; panel.hidden = false; marks.textContent = ''; dots = SHOWCASES[id].items.map(p => ({ item: p, el: marks.appendChild(el('i')) })); onOpen(id); list();
+    kase = id; panel.hidden = false; marks.textContent = ''; dots = SHOWCASES[id].items.flatMap(p => spots(p).map(at => { const i = marks.appendChild(el('i')); i.dataset.id = p.id; i.classList.toggle('many', spots(p).length > 1); return { item: p, at, el: i }; })); onOpen(id); list();
   }
   function close() { if (!kase) return; const had = panel.contains(document.activeElement); kase = item = null; panel.hidden = true; marks.textContent = ''; dots = []; onClose(); if (had) $('view').focus({ preventScroll: true }); }
   $('shopclose').onclick = close;
@@ -42,9 +45,9 @@ export function createShop({ onOpen, onPick, onClose }) {
   return {
     open, close, pick, get kase() { return kase; }, get item() { return item; },
     // the piece nearest to a tap, in case-picture coordinates
-    hit(u, v, ratio) { let b = null, B = .16; for (const p of SHOWCASES[kase].items) { const e = Math.hypot(p.at[0] - u, (p.at[1] - v) * ratio); if (e < B) { B = e; b = p; } } return b; },
+    hit(u, v, ratio) { let b = null, B = .16; for (const p of SHOWCASES[kase].items) for (const at of spots(p)) { const e = Math.hypot(at[0] - u, (at[1] - v) * ratio); if (e < B) { B = e; b = p; } } return b; },
     // move the markers with the camera; project returns stage pixels or null
-    place(project) { for (const d of dots) { const p = project(d.item.at); d.el.hidden = !p; if (p) d.el.style.transform = `translate(${p[0]}px,${p[1]}px)`; } },
+    place(project) { for (const d of dots) { const p = project(d.at); d.el.hidden = !p; if (p) d.el.style.transform = `translate(${p[0]}px,${p[1]}px)`; } },
     tag(p, id) { tag.hidden = !p; if (p) { tag.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; tag.onclick = () => tag.dispatchEvent(new CustomEvent('visit', { bubbles: true, detail: id })); } },
   };
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildStudio, V } from './scene.js';
 import { applyLight, mergeStatic } from './light.js';
-import { createShop, SHOWCASES } from './shop.js';
+import { createShop, SHOWCASES, spots } from './shop.js';
 import { createSayings } from './screen.js';
 import { STORY } from './sayings.js';
 import { createBook } from './book.js';
@@ -265,9 +265,10 @@ function turnStory(dt) {
 function lookAtCase(dt) { // ease towards the case, or closer to the chosen piece
   // the story fills the part of the view above its caption, whatever the caption's height
   const above = (focus.art?.story || focus.art?.book) && !sayings.item, low = above ? Math.min(.6, ($('cap').offsetHeight + 24) / canvasEl.clientHeight) : 0, high = above ? Math.max(focus.art.hh * 1.1 / (1 - low), focus.art.w * 1.12 / cam.aspect) : 0;
-  const c = focus.kase, p = casePoint(c, focus.item ? focus.item.at : [.5, !focus.art || focus.art.sayings || sayings.item ? .5 : above ? .5 + high * low / 2 / c.hh : .62]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
+  const all = focus.item ? spots(focus.item) : [[0, 0]], us = all.map(q => q[0]), vs = all.map(q => q[1]), mid = a => (Math.min(...a) + Math.max(...a)) / 2, ext = a => Math.max(...a) - Math.min(...a); // every size of a piece stays in view
+  const c = focus.kase, p = casePoint(c, focus.item ? [mid(us), mid(vs)] : [.5, !focus.art || focus.art.sayings || sayings.item ? .5 : above ? .5 + high * low / 2 / c.hh : .62]), dx = p.x - me.x, dd = -p.z - me.d, l = Math.hypot(dx, dd), k = still ? 1 : 1 - Math.exp(-dt * 4);
   if (focus.art?.screen && sayings.item) { const [w, h] = focus.art.screen, f = 2 * Math.atan(Math.max(h * 1.8, w * 1.2 / cam.aspect) / 2 / l) * 180 / Math.PI; me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix(); return; }
-  const tall = above ? high : focus.item ? .3 : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
+  const tall = above ? high : focus.item ? .3 + ext(vs) * c.hh : c.hh * (!focus.art || sayings.isOpen ? 1.12 : focus.art.sayings ? 1.62 : 1.45), wide = focus.item ? .26 + ext(us) * c.w : c.w * (focus.art ? 1.12 : 1.25), f = 2 * Math.atan(Math.max(tall, wide / cam.aspect) / 2 / l) * 180 / Math.PI;
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
