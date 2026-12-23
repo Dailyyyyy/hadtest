@@ -256,7 +256,7 @@ function click(e) {
   else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d }); aim(f); flash = 1; }
 }
 let photoAt = 0; // a tap that opens the photo also sends a click to the backdrop just after; ignore that one
-function openPhoto(a) { auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = 'Photograph of ' + a.title; $('arttitle').textContent = a.title; $('artyears').textContent = a.years; photoBox.hidden = false; $('artclose').focus(); }
+function openPhoto(a) { auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = 'An old framed photograph'; photoBox.hidden = false; $('artclose').focus(); }
 function closePhoto() { if (photoBox.hidden) return; photoBox.hidden = true; canvasEl.focus({ preventScroll: true }); }
 $('artclose').onclick = closePhoto; photoBox.onclick = e => { if (e.target === photoBox && performance.now() - photoAt > 500) closePhoto(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !photoBox.hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);

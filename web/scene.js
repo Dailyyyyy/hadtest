@@ -221,7 +221,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
     for (const [d, h] of [[3.1, .3], [3.52, .3], [3.94, .3], [3.1, .68], [3.52, .8], [3.94, .68]]) { const m = glow(0xf2f6ff, .75); m.visible = false; const q = add(new THREE.PlaneGeometry(.36, .36), m, V(zo.x + .03, h, d)); q.rotation.y = -PI / 2; } }
   // art: the painting on top, the drawing and the photograph below
   const framed = (d, h, w, hh, f, m, t = .02) => { box(WX - .012, h - hh / 2 - t / 2, d, .028, hh + t, w + t, m, { s: .2 }); plane(WX - .027, h, d, w, hh, M2(0xffffff, { map: tex(f), alb: 0x8a7550 }), [-1, 0], .003, 5); };
-  photos.push({ at: [WX - .03, 1.35, 3.64], n: [-1, 0], w: .29, hh: .39, src: 'tex/photo.jpg', title: 'Baruch Hadaya', years: '1950\u20132017' });
+  photos.push({ at: [WX - .03, 1.35, 3.64], n: [-1, 0], w: .29, hh: .39, src: 'tex/photo.jpg' });
   framed(4.11, 1.99, .86, .51, 'painting.jpg', black, .012); framed(4.1, 1.27, .45, .57, 'draw.jpg', woodD, .008); framed(3.64, 1.35, .27, .37, 'photo.jpg', M2(0x8a7142), .006);
   { const m = new THREE.MeshBasicMaterial({ color: 0x2b1f1a, map: tex('zoola.png'), transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.userData.thin = 1;
     const c = [2.94, 1.0], th = .2, T = .17; patch((u, v) => { const d = lerp(3.17, 2.7, u); return [WX - .004, zFront(d) + .004 + v * T, d + (v - .5) * -.05]; }, 16, 2, m, S3, (u, v) => [u * 1.5, v * 1.5]); }
