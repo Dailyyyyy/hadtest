@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hadaya studio walkthrough</title>
+<meta name="description" content="Walk through the Hadaya jewellery studio in 3D: look into the cases, watch the Smart Sayings and read Hadaya's Book.">
+<meta property="og:title" content="Hadaya studio walkthrough">
+<meta property="og:description" content="Walk through the Hadaya jewellery studio in 3D: look into the cases, watch the Smart Sayings and read Hadaya's Book.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--plaster:#efe3d0;--ink:#2c221b;--red:#9c1230;--in:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#c9b9a3;color:var(--ink);font:600 16px/1.35 "Open Sans",system-ui,sans-serif}
+body{display:flex;flex-direction:column}#main{flex:1;min-height:0;display:flex}#stage{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+button{font:inherit;color:var(--ink);background:none;border:0;min-height:44px;padding:0 16px;border-radius:6px;cursor:pointer;white-space:nowrap}
+button:hover{background:#dccbb1}button:focus-visible,#view:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+footer{flex:none;display:flex;align-items:center;gap:8px;background:var(--plaster);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + var(--in)) max(12px,env(safe-area-inset-left,0px))}
+nav{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;position:relative;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}nav::-webkit-scrollbar{display:none}nav::after{content:'';flex:0 0 24px}
+nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--ink);color:#fff}
+#tour{background:var(--red);color:#fff;flex:none}#tour:hover{background:#7d0d27}#full{flex:none}
+#note,#hint{position:absolute;left:50%;transform:translateX(-50%);max-width:min(92vw,560px);width:max-content;padding:10px 18px;border-radius:6px;pointer-events:none;text-align:center;transition:opacity .4s}
+#note{top:calc(16px + env(safe-area-inset-top,0px));background:var(--plaster);opacity:0}#note.on{opacity:1}
+#hint{bottom:16px;background:rgba(44,34,27,.86);color:#fff;font-weight:500}#hint.off{opacity:0}
+#pad{position:absolute;right:20px;bottom:20px;width:116px;height:116px;border-radius:50%;background:rgba(44,34,27,.42);border:2px solid rgba(255,255,255,.75);touch-action:none}
+#knob{position:absolute;inset:31px;border-radius:50%;background:var(--plaster);pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--plaster);text-align:center;padding:24px}
+#load img{width:min(300px,62vw);filter:brightness(0) opacity(.86)}#loadmsg{margin:0;max-width:26em}
+#bar{width:min(260px,60vw);height:6px;border-radius:3px;background:#d6c4a8;overflow:hidden}#fill{height:100%;width:4%;background:var(--red);transition:width .2s}
+#marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#marks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff}#marks i.dim{opacity:0}
+#marks i.on{left:-34px;top:-34px;width:68px;height:68px;background:none;border-width:3px}
+#tag{position:absolute;left:0;top:0;background:var(--red);color:#fff}#tag:hover{background:#7d0d27}
+#stage .badge{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
+.badge svg{box-sizing:content-box;padding:7px;border-radius:50%;background:rgba(239,227,208,.9);transition:background .2s}.badge:hover svg{background:#fff}
+#cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 20px;border-radius:6px;background:var(--plaster)}
+#cap p{margin:0}#cap b,#cap span{display:block}#cap b{font-size:18px}#cap span{font-weight:500}#cap button{background:var(--ink);color:#fff}#cap button:hover{background:#4a3a2f}#stage:has(#cap:not([hidden])) #pad,#stage:has(#cap:not([hidden])) #hint{display:none}
+#shop{flex:0 0 372px;min-height:0;background:#fffaf2;position:relative;display:flex}#shopbody{flex:1;min-width:0;overflow-y:auto;padding:20px 20px 28px;overscroll-behavior:contain}
+#shopclose{position:absolute;right:10px;top:10px;z-index:1;background:var(--plaster)}
+#shop h2{margin:0 84px 6px 0;font-size:24px;line-height:1.2;outline:0;text-wrap:balance}#shop h3{margin:20px 0 4px;font-size:16px}#shop p{margin:0 0 12px;font-weight:500}#shop ul{list-style:none;margin:0;padding:0}
+#shop .row{display:flex;align-items:center;gap:12px;width:100%;padding:6px;text-align:left;white-space:normal}#shop .row img{border-radius:4px;flex:none}#shop .row span{flex:1}#shop .row b,#shop .row small{display:block}#shop .row small{font-size:14px;font-weight:500}#shop .row .price{flex:none}
+#shop .back{margin:-10px 0 10px -16px;color:var(--red)}#shop .big{display:block;width:100%;height:auto;aspect-ratio:555/540;object-fit:cover;border-radius:6px;background:var(--plaster)}
+#shop .thumbs{display:flex;gap:6px;margin:8px 0 16px}#shop .thumbs button{padding:0;border:3px solid transparent;line-height:0;overflow:hidden}#shop .thumbs button[aria-pressed=true]{border-color:var(--red)}
+#shop .amount{font-size:20px;font-weight:600}#shop .buy{display:block;background:var(--red);color:#fff;text-align:center;text-decoration:none;padding:13px 14px;border-radius:6px;margin:4px 0 12px}#shop .buy:hover{background:#7d0d27}#shop .buy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#shop .fine{font-size:14px}
+#cap a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;white-space:nowrap;text-decoration:none;color:#fff;background:var(--ink)}#cap a[hidden]{display:none}#cap a:hover{background:#4a3a2f}#cap a:focus-visible{outline:3px solid var(--red);outline-offset:-3px}#cap :is(#capplay,#capwatch){background:var(--red)}#cap :is(#capplay,#capwatch):hover{background:#7d0d27}
+#cap.many p{white-space:nowrap}@media(max-height:480px){#cap.many{gap:8px;padding-left:14px}#cap.many a,#cap.many button{padding-inline:12px}#cap.many span{display:none}}
+#cap #capsay{background:var(--red)}#cap #capsay:hover{background:#7d0d27}
+#screen{position:absolute;left:0;top:0;background:#000;display:grid;place-items:center;overflow:hidden}#screen video,#screen iframe{width:100%;height:100%;border:0;display:block}#screen.linked{background:linear-gradient(transparent 45%,rgba(20,14,8,.72))}
+#screen.film{background:none}#screen.film>*{grid-area:1/1}#screen video{opacity:0;transition:opacity 1s;background:#000}#screen video.on{opacity:1}#screen video:not(:fullscreen){object-fit:cover}#screen .wait{margin:0;padding:8px 16px;border-radius:6px;background:rgba(20,14,8,.72);color:#fff;opacity:0;animation:wait .3s 1.2s forwards}@keyframes wait{to{opacity:1}}#screen .sound{align-self:start;justify-self:center;margin-top:3%;background:var(--plaster);color:var(--ink);z-index:1}@media(prefers-reduced-motion:reduce){#screen video{transition:none}}
+#screen .watch{align-self:end;margin-bottom:5%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 22px 0 18px;border-radius:6px;background:var(--plaster);color:var(--ink);text-decoration:none}#screen .watch::before{content:'';border-left:14px solid var(--red);border-block:9px solid transparent}#screen .watch b,#screen .watch small{display:block}#screen .watch small{font-size:14px;font-weight:500}#screen .watch{padding-block:7px}#screen .watch:hover{background:#fff}
+#sayings{flex:0 0 372px;min-height:0;background:#fffaf2;display:flex;flex-direction:column}#sayings a{color:var(--red)}#sayclose{align-self:flex-start;margin:8px 0 0 4px;color:var(--red)}
+#saybody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 20px}#saybody h2{margin:0 0 6px;font-size:24px;line-height:1.2;outline:0}#saybody p{margin:0 0 16px;font-weight:500}
+#saygrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#saymain{margin:0 0 18px}#saymain button{width:100%;min-height:52px}#saybody button{padding:0;background:var(--plaster);font-size:17px}#saybody button:hover{background:#dccbb1}#saybody button[aria-pressed=true]{background:var(--red);color:#fff}#saygrid .wide{grid-column:1/-1}
+#saynow{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 20px calc(12px + var(--in));background:var(--plaster)}#saynow p{flex:1;min-width:0;margin:0;font-size:18px}#saynow.on::after{content:'';order:1;flex:0 0 100%;margin-top:-8px}#saynow button{order:2;flex:1;background:var(--ink);color:#fff}#saynow button:hover{background:#4a3a2f}#saynow:not(.on) button{display:none}
+#book{position:absolute;inset:52px 14px 14px;margin:auto;max-width:1120px;z-index:5;display:grid;grid-template-rows:minmax(0,1fr) auto;border-radius:10px;overflow:hidden;background:#2b2225;transform-origin:0 0;box-shadow:0 18px 60px rgba(20,12,6,.5)}#book[hidden]{display:none}
+#book .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;color:#f3ebe0}#book .bar button,#book .bar a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:none}#book .bar :is(button,a):hover{background:#46393c}#book .bar #bookclose{background:var(--red);color:#fff}#book .bar #bookclose:hover{background:#7d0d27}#shade{position:fixed;inset:0;z-index:4;background:rgba(20,12,6,.45)}@media(max-width:600px),(max-height:480px){#shade{z-index:19}}@media(max-height:480px){#book{inset:36px 0 0!important}}#book .bar :focus-visible{outline:3px solid #f3ebe0;outline-offset:-3px}
+#bookframe,#cover{grid-area:1/1;min-height:0;width:100%;height:100%;border:0}#bookframe{background:#fdfaf6;opacity:0;transition:opacity .45s .3s}#book.ready #bookframe{opacity:1}#book.going #bookframe{opacity:0;transition:opacity .2s}#cover{display:grid;place-content:center;justify-items:center;gap:22px;color:#e8e2da;font-size:clamp(28px,5vw,44px);font-weight:600}
+@media(max-width:600px),(max-height:480px){#book{position:fixed;inset:calc(56px + env(safe-area-inset-top,0px)) 0 0;z-index:20;border-radius:14px 14px 0 0;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}}
+#art{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:48px 16px 76px;background:rgba(44,34,27,.86)}#art figure{margin:0;display:grid;justify-items:center;gap:12px}#art img{display:block;max-width:min(92vw,720px);max-height:calc(100vh - 170px);border-radius:6px;background:var(--plaster)}#artyears{font-weight:500;margin-left:10px}#artclose{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--plaster)}
+#main:has(#sayings:not([hidden])) :is(#hint,#pad){display:none}
+body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:hidden}
+@media(max-width:760px) and (orientation:portrait){#main{flex-direction:column}#shop,#sayings{flex:0 0 56%}#sayings{order:2}#shop .big{width:auto;height:190px;margin:auto}#main:has(#shop:not([hidden])) #pad{display:none}#main:has(#shop:not([hidden])) #hint{display:none}}
+@media(max-width:600px){#cap:is(.many,:has(#capsay:not([hidden]))){flex-wrap:wrap;justify-content:center;width:calc(100% - 24px);gap:8px;padding:10px}#cap:is(.many,:has(#capsay:not([hidden]))) p{flex:0 0 100%;text-align:center}#saynow{padding:8px 12px 8px 20px}#saynow.on::after{display:none}#saynow button{flex:none}}
+@media(max-height:480px){#saynow{padding-block:8px}#saynow.on::after{display:none}#saynow button{flex:none;padding:0 12px}#saynow p{font-size:16px}}
+@media(max-width:760px) and (orientation:landscape){#shop,#sayings{flex-basis:46%}}
+@media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="main">
+<div id="stage">
+<canvas id="view" tabindex="0" aria-label="3D view of the Hadaya studio. Use the arrow keys to walk and turn."></canvas>
+<p id="note" role="status"></p>
+<p id="hint">Drag to look. Click the floor or a jewellery case to walk there, or use the arrow keys.</p>
+<div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
+<div id="screen" hidden></div>
+<div id="marks" aria-hidden="true"></div>
+<div id="cap" hidden><p role="status"><b id="captitle"></b><span id="capby"></span></p><button id="capsay" type="button" hidden>Smart Sayings</button><button id="capplay" type="button" hidden>Play the story</button><a id="capwatch" href="https://vimeo.com/199532492" target="_blank" rel="noopener" hidden>Watch on Vimeo</a><button id="caphear" type="button" hidden>Hear Baruch, 2001</button><a id="caplink" href="https://hadayajewelry.com/pages/gam-ze-yaavor" target="_blank" rel="noopener" hidden>Read about it</a><button id="capclose" type="button">Close</button></div>
+<button id="tag" type="button" hidden>View the pieces</button>
+</div>
+<aside id="shop" aria-label="Pieces in this showcase" hidden><button id="shopclose" type="button" aria-label="Close">Close</button><div id="shopbody"></div></aside>
+<aside id="sayings" aria-labelledby="saytitle" hidden><button id="sayclose" type="button">Close list</button>
+<div id="saybody"><div id="saymain"></div><h2 id="saytitle" tabindex="-1">Smart Sayings</h2><p>Baruch Hadaya collected wise words, and shared them in these weekly videos.</p><div id="saygrid" role="group" aria-label="Choose a saying"></div></div>
+<div id="saynow"><p role="status" id="sayname"></p><span id="saylink"></span><button id="sayprev" type="button">Previous</button><button id="saynext" type="button">Next</button></div></aside>
+</div>
+<footer><nav id="places" aria-label="Places in the studio"></nav><button id="full" type="button">Full screen</button><button id="tour" type="button">Guided tour</button></footer>
+<div id="shade" hidden></div>
+<section id="book" role="dialog" aria-label="Hadaya's Book" hidden><div id="cover" aria-hidden="true">Hadaya's Book<svg width="84" height="60" viewBox="0 0 84 60" fill="none" stroke="currentColor" stroke-width="3"><path d="M42 14Q26 2 4 8v42q22-6 38 6 16-12 38-6V8Q58 2 42 14Zm0 0v42"/></svg></div><iframe id="bookframe" title="Hadaya's Book" allow="clipboard-write; fullscreen; autoplay"></iframe><div class="bar"><button id="bookclose" type="button">Back to the studio</button><a href="https://hadayajewelry.com/pages/hadayas-book" target="_blank" rel="noopener">Open on the website</a></div></section>
+<div id="art" role="dialog" aria-modal="true" aria-label="Framed photograph" hidden><button id="artclose" type="button">Close</button><figure><img alt=""></figure></div>
+<div id="load"><img src="tex/logo.png" alt="Hadaya"><p id="loadmsg">Opening the studio</p><div id="bar"><div id="fill"></div></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -33,7 +33,7 @@ Labels and notes are plain text in `web/scene.js` and `web/app.js`, and can be e
 
     sh dev/site.sh https://tour.example.com small-main.mp4
 
-makes `dist/tour`, a folder for any web host, and `dist/embed.html`, the piece to paste into a page of the store. `dev/site.js` tests the two together.
+The finished package, with hosting and embedding instructions, is in `site/`. The command makes `dist/tour`, a folder for any web host, and `dist/embed.html`, the piece to paste into a page of the store. `dev/site.js` tests the two together.
 
 ## Tests
 

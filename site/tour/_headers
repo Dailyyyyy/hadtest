@@ -1,0 +1,6 @@
+/videos/*
+  Cache-Control: public, max-age=604800
+/tex/*
+  Cache-Control: public, max-age=604800
+/book/art/*
+  Cache-Control: public, max-age=604800
