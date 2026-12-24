@@ -203,17 +203,20 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const dAt = u => dU[Math.round(u * (dU.length - 1))], zLo = d => d > zo.d0 && d < zo.d1 ? zFront(d) : 0;
   patch((u, v) => { const d = dAt(u); return [WX, lerp(zLo(d), max(zLo(d), zTop(d)), v), d]; }, dU.length - 1, 14, smooth, S3, (u, v, p) => [p[2], p[1]]);
   patch((u, v) => { const d = dAt(u); return [WX, lerp(max(zLo(d), zTop(d)), 2.44, v), d]; }, dU.length - 1, 14, plWarm, S3, (u, v, p) => [p[2], p[1]]);
-  wall([WX, 2.0], [WX, 2.4], 0, 2.44, plWarm, S3); wall([WX, wEnd], [WX, BK(WX)], 0, 2.44, plWarm, S3, { skirt: 1 }); solids.push([WX, 2.4, WX, wEnd]);
+  wall([WX, 2.0], [WX, 2.4], 0, 2.44, plWarm, S3); wall([WX, wEnd], [WX, BK(WX)], 0, 2.44, plWarm, S3, { skirt: 1 }); solids.push(Object.assign([WX, 2.4, WX, wEnd], { nook: 1 }));
   box(WX - .012, 1.63, (3.36 + wEnd) / 2 + .015, .03, .035, wEnd - 3.36 + .03, plWarm); box(WX - .012, 0, wEnd + .015, .03, 1.64, .03, plWarm); rod(V(WX - .006, 1.64, 3.36), V(WX - .006, zTop(3.2), 3.2), .013, plWarm);
   // oak floor, stone sill
   const oak = M2(0xcabfb8, { alb: 0x9a7c60, map: canvas(512, 1024, (g, w, h) => { for (let i = 0; i < 7; i++) { const x = i * w / 7; let y = -rnd() * h * .6; while (y < h) { const l = h * rr(.5, .9), t = rr(-10, 12); g.fillStyle = `rgb(${196 + t},${158 + t},${112 + t})`; g.fillRect(x, y, w / 7, l); g.save(); g.beginPath(); g.rect(x, y, w / 7, l); g.clip(); for (let k = 0; k < 26; k++) { const q = x + rnd() * w / 7, r = rr(-9, 9); g.strokeStyle = `rgba(120,80,42,${rr(.05, .22)})`; g.lineWidth = rr(.6, 2.4); g.beginPath(); g.moveTo(q, y); g.bezierCurveTo(q + r, y + l * .3, q - r, y + l * .6, q + r * .5, y + l); g.stroke(); } g.restore(); g.fillStyle = 'rgba(60,36,16,.55)'; g.fillRect(x, y, 1.6, l); g.fillRect(x, y, w / 7, 1.8); y += l; } } }) });
   patch((u, v) => [lerp(WX, zo.x, v), zo.s, lerp(lerp(zo.d0, zo.d1, u), lerp(wn.d0, wn.d1, u), v)], 22, 12, oak, [2.3, 1, zc], (u, v) => [u * 1.5, v * 1.5]);
   box(WX - .05, 0, zc, .13, .056, zo.d1 - zo.d0 + .1, M2(0xcdb488, { map: plT, alb: 0xbfa67c }), { s: .07 });
   // seat cushions and bolsters along both sides
+  const seats = [];
   const seat = (a, b, side) => { const v = b.clone().sub(a), L = v.length(), ry = Math.atan2(v.x, v.z), g = new RoundedBoxGeometry(.37, .125, L, 4, .035), o = add(g, red, a.clone().add(b).multiplyScalar(.5)); o.position.y = .115; o.rotation.y = ry;
-    const n = new THREE.Vector3(cos(ry), 0, -sin(ry)).multiplyScalar(side), c = add(new THREE.CapsuleGeometry(.082, L - .16, 6, 18), redD, o.position.clone().addScaledVector(n, .115)); c.position.y = .25; c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); };
+    const n = new THREE.Vector3(cos(ry), 0, -sin(ry)).multiplyScalar(side), c = add(new THREE.CapsuleGeometry(.082, L - .16, 6, 18), redD, o.position.clone().addScaledVector(n, .115)); c.position.y = .25; c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); return [o, c]; };
   { const f = (x, d) => V(x, 0, d), sd = (a, b, o) => { const v = b.clone().sub(a), n = new THREE.Vector3(cos(Math.atan2(v.x, v.z)), 0, -sin(Math.atan2(v.x, v.z))); return n.z * o > 0 ? 1 : -1; };
-    const a = f(1.93, 4.11), b = f(2.7, 4.03), c = f(1.93, 2.76), d = f(2.7, 3.0); seat(a, b, sd(a, b, -1)); seat(c, d, sd(c, d, 1)); }
+    const a = f(1.93, 4.11), b = f(2.7, 4.03), c = f(1.93, 2.76), d = f(2.7, 3.0); 
+    // where a visitor sits on each, and what they look at: into the studio, or out of the window
+    seats.push({ id: 'left', parts: seat(a, b, sd(a, b, -1)), at: [2.5, .24, 3.96], x: 2.36, d: 3.94, studio: [-.6, .86, 2.9], window: [2.9, .66, 3.3] }, { id: 'right', parts: seat(c, d, sd(c, d, 1)), at: [2.5, .24, 3.08], x: 2.36, d: 3.0, studio: [-.6, .86, 4.0], window: [2.9, .66, 3.68] }); }
   // window: dark frame, lettering that reads from outside, daylight
   for (let i = 0; i < 40; i++) { const a = zBack(i / 40), b = zBack((i + 1) / 40); rod(V(zo.x - .015, a[1], a[0]), V(zo.x - .015, b[1], b[0]), .024, frame); } box(zo.x - .01, zo.s, wc, .05, .045, wn.d1 - wn.d0, frame);
   { const s = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const p = zBack(i / 40); i ? s.lineTo(p[0] - wc, p[1]) : s.moveTo(p[0] - wc, p[1]); } const o = add(new THREE.ShapeGeometry(s), glass, V(zo.x, 0, wc)); o.rotation.y = PI / 2;
@@ -221,7 +224,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
     for (const [d, h] of [[3.1, .3], [3.52, .3], [3.94, .3], [3.1, .68], [3.52, .8], [3.94, .68]]) { const m = glow(0xf2f6ff, .75); m.visible = false; const q = add(new THREE.PlaneGeometry(.36, .36), m, V(zo.x + .03, h, d)); q.rotation.y = -PI / 2; } }
   // art: the painting on top, the drawing and the photograph below
   const framed = (d, h, w, hh, f, m, t = .02) => { box(WX - .012, h - hh / 2 - t / 2, d, .028, hh + t, w + t, m, { s: .2 }); plane(WX - .027, h, d, w, hh, M2(0xffffff, { map: tex(f), alb: 0x8a7550 }), [-1, 0], .003, 5); };
-  photos.push({ at: [WX - .03, 1.35, 3.64], n: [-1, 0], w: .29, hh: .39, src: 'tex/photo.jpg' });
+  photos.push({ at: [WX - .03, 1.35, 3.64], n: [-1, 0], w: .29, hh: .39, src: 'tex/photo-big.jpg' }, { at: [WX - .03, 1.27, 4.1], n: [-1, 0], w: .46, hh: .58, src: 'tex/draw-big.jpg' });
   framed(4.11, 1.99, .86, .51, 'painting.jpg', black, .012); framed(4.1, 1.27, .45, .57, 'draw.jpg', woodD, .008); framed(3.64, 1.35, .27, .37, 'photo.jpg', M2(0x8a7142), .006);
   { const m = new THREE.MeshBasicMaterial({ color: 0x2b1f1a, map: tex('zoola.png'), transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.userData.thin = 1;
     const c = [2.94, 1.0], th = .2, T = .17; patch((u, v) => { const d = lerp(3.17, 2.7, u); return [WX - .004, zFront(d) + .004 + v * T, d + (v - .5) * -.05]; }, 16, 2, m, S3, (u, v) => [u * 1.5, v * 1.5]); }
@@ -354,9 +357,27 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const ch = { x: .7, d: bx(.72) - .24 };
   box(ch.x, .06, ch.d, .78, .4, .4, M2(0xd9cdb2), { solid: 1 }); box(ch.x, 0, ch.d, .74, .07, .37, cabE); plane(ch.x, .27, ch.d - .2, .78, .38, M2(0xffffff, { map: tex('chestf.jpg'), alb: 0xcfc2a5 }), [0, -1], .004, 6);
   { box(ch.x, .46, ch.d - .01, .82, .025, .44, M2(0xd9cdb2)); const o = add(new THREE.PlaneGeometry(.82, .44, 7, 4), M2(0xffffff, { map: tex('chestt.jpg'), alb: 0xd8ceb6 }), V(ch.x, .487, ch.d - .01)); o.rotation.x = -PI / 2; }
-  // wrought iron rack with the Hadaya book
+  // wrought iron rack with Hadaya's Book: the black one, Names, and the red one, Quotes, which change places
+  let books = null;
   { const x = 1.42, d = bx(1.42) - .12, r = (a, b) => rod(V(x + a[0], a[1], d + a[2]), V(x + b[0], b[1], d + b[2]), .007, black); for (const z of [0, -.16]) { r([-.17, 0, z], [-.17, z ? .3 : .5, z]); r([.17, 0, z], [.17, z ? .3 : .5, z]); r([-.17, .06, z], [.17, .06, z]); r([-.17, z ? .27 : .46, z], [.17, z ? .27 : .46, z]); for (let i = -2; i < 3; i++) r([i * .06, .06, z], [i * .06, z ? .27 : .46, z]); } for (let i = 0; i < 9; i++) r([-.12 + i * .03, .46 + .07 * sin(i / 9 * PI), 0], [-.12 + (i + 1) * .03, .46 + .07 * sin((i + 1) / 9 * PI), 0]); for (let i = 0; i < 4; i++) box(x - .03 + i * .01, .07, d - .03 - i * .025, .24, .36, .016, i % 2 ? M2(0x2a2124) : M2(0x1d1719), { s: .2 });
-    plane(x, .25, d - .113, .24, .36, M2(0xffffff, { alb: 0x2a2124, map: canvas(256, 384, (g, w, h) => { g.fillStyle = '#2b2225'; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#e8e2da'; g.textAlign = 'center'; g.font = '600 33px "Open Sans",Arial'; g.fillText("Hadaya's Book", w / 2, 96); g.lineWidth = 3; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(w / 2, 142); g.quadraticCurveTo(w / 2 + q * 16, 130, w / 2 + q * 36, 138); g.lineTo(w / 2 + q * 36, 176); g.quadraticCurveTo(w / 2 + q * 16, 168, w / 2, 180); g.closePath(); g.stroke(); } }) }), [0, -1], .002, 2); solids.push([x - .2, d - .2, x + .2, d - .2]); }
+    plane(x, .25, d - .113, .24, .36, M2(0xffffff, { alb: 0x2a2124, map: canvas(256, 384, (g, w, h) => { g.fillStyle = '#2b2225'; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#e8e2da'; g.textAlign = 'center'; g.font = '600 33px "Open Sans",Arial'; g.fillText("Hadaya's Book", w / 2, 96); g.lineWidth = 3; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(w / 2, 142); g.quadraticCurveTo(w / 2 + q * 16, 130, w / 2 + q * 36, 138); g.lineTo(w / 2 + q * 36, 176); g.quadraticCurveTo(w / 2 + q * 16, 168, w / 2, 180); g.closePath(); g.stroke(); } }) }), [0, -1], .002, 2); solids.push([x - .2, d - .2, x + .2, d - .2]);
+    const lit = root.children.slice(-3), M = c => { const m = new THREE.MeshBasicMaterial(typeof c === 'number' ? { color: c } : { map: c }); m.userData.thin = 1; return m; }; // the front of the stack was part of the baked light; two books that move take its place
+    const cover = (bg, en, he) => canvas(512, 768, (g, w, h) => {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#efe9e2'; g.textAlign = 'center'; g.font = '600 62px "Comic Sans MS","Chalkboard SE","Comic Neue","Open Sans",Arial'; g.fillText("Hadaya's Book", w / 2, 196);
+      g.lineWidth = 5; g.lineJoin = 'round'; const y = 250; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(w / 2, y + 12); g.quadraticCurveTo(w / 2 + q * 24, y - 6, w / 2 + q * 50, y + 2); g.lineTo(w / 2 + q * 50, y + 64); g.quadraticCurveTo(w / 2 + q * 24, y + 56, w / 2, y + 74); g.closePath(); g.stroke(); }
+      g.font = '600 38px "Open Sans",Arial'; g.fillText('H', w / 2 - 25, y + 48); g.lineWidth = 4; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(w / 2 + 13, y + 20 + i * 15); g.quadraticCurveTo(w / 2 + 26, y + 10 + i * 15, w / 2 + 39, y + 14 + i * 15); g.stroke(); }
+      g.font = '500 40px Georgia,serif'; g.fillText(en, w / 2 - 96, 520); g.fillText(he, w / 2 + 96, 520); g.fillRect(w / 2 - 1, 492, 2, 34);
+      g.save(); g.beginPath(); g.rect(0, 660, w, 60); g.clip(); g.font = 'italic 600 27px "Open Sans",Arial'; for (let i = 0; i < 6; i++) g.fillText(i % 2 ? '\u05d4\u05d3\u05d9\u05d4' : 'Hadaya', 40 + i * 88, 700); g.restore();
+    });
+    const make = (id, bg, en, he) => { const c = M(parseInt(bg.slice(1), 16)), paper = M(0xd9d2c4), o = new THREE.Mesh(new THREE.BoxGeometry(.24, .36, .015), Object.assign([paper, c, paper, paper, M(cover(bg, en, he)), c], { userData: { thin: 1 } })); o.name = id; root.add(o); return { id, o }; };
+    const list = [make('names', '#2b2225', 'Names', '\u05e9\u05de\u05d5\u05ea'), make('quotes', '#a81f30', 'Quotes', '\u05e6\u05d9\u05d8\u05d5\u05d8\u05d9\u05dd')];
+    const F = { x, h: .25, d: d - .108, r: 0 }, B = { x: x - .045, h: .276, d: d - .08, r: .045 }, mix = (a, b, k) => a + (b - a) * k, ease = (k, a, b) => { const q = min(1, max(0, (k - a) / (b - a))); return q * q * (3 - 2 * q); };
+    // k from 0 to 1: the front book rises, turns once in the air and comes down behind, while the other one steps forward
+    books = { list, front: 0, pose(k) { const [a, b] = [list[books.front].o, list[1 - books.front].o], e = ease(k, .3, .66), f = ease(k, .32, .72);
+        a.position.copy(V(mix(F.x, B.x, e), mix(F.h, B.h, e) + .43 * (ease(k, 0, .36) - ease(k, .64, 1)), mix(F.d, B.d, e))); a.rotation.set(0, 2 * PI * ease(k, .22, .7), mix(F.r, B.r, e));
+        b.position.copy(V(mix(B.x, F.x, f), mix(B.h, F.h, f), mix(B.d, F.d, f))); b.rotation.set(0, 0, mix(B.r, F.r, f)); },
+      // takes the light that was baked for the cover, then the old front of the stack goes
+      settle() { const c = lit[2].geometry.attributes.color, s = [0, 0, 0]; for (let i = 0; i < c.count; i++) { s[0] += c.getX(i); s[1] += c.getY(i); s[2] += c.getZ(i); } for (const { o } of list) for (const m of new Set(o.material)) m.color.multiply(new THREE.Color(...s.map(v => min(1, max(.3, v / c.count))))); for (const o of lit) { o.removeFromParent(); o.geometry.dispose(); } } }; books.pose(0); }
   // air conditioner, vines, notices, pictures
   box(.97, 1.97, bx(.97) - .1, .98, .27, .19, M2(0xf1eadc), { r: .03 }); plane(.97, 2.105, bx(.97) - .195, .93, .25, M2(0xffffff, { map: tex('ac.jpg'), alb: 0xd8d0bd }), [0, -1], .002, 4); box(1.53, 2.12, bx(1.53) - .02, .07, .1, .035, white); box(1.54, 2.02, bx(1.54) - .02, .06, .08, .03, white);
   for (const [x, l, n] of [[-.96, .6, 300], [-.72, .5, 260], [-.48, .68, 300], [-.18, .72, 340], [-.05, .55, 330], [.2, .66, 330], [.4, .42, 200]]) vine(x, 2.34, bx(x) - .05, l, n, green, greenD, [0, -1], .075);
@@ -410,7 +431,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], ...carved[1] },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
-    { id: 'book', title: "Hadaya's Book", by: 'Quotes in Hebrew and English, and two games', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
+    { id: 'book', title: "Hadaya's Book", by: '', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
-  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
+  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

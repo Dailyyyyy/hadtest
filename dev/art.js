@@ -16,7 +16,8 @@ for(const [id,v,cap] of [['wall',[-.1,-3.3,-.6,1.4,-4.5],'Wailing Wall | by Baru
  await tap(c[0],c[1]-60);await p.evaluate(()=>run(330));q=await st();ok(q.art==id,'tap on the piece '+id,q);await p.keyboard.press('Escape');if(id=='painting')await p.keyboard.press('Escape');await p.evaluate(()=>run(60));q=await st();ok(!q.art&&!q.cap,'escape '+id,q);
  await p.evaluate(v=>put(...v),v);await p.click('#see-'+id);await p.evaluate(()=>run(330));await p.click('#place-1');await p.evaluate(()=>run(400));q=await st();ok(!q.art&&!q.cap&&!q.walking,'leaving closes '+id,q)}
 // the framed photograph below the painting opens larger
-await p.evaluate(()=>{put(.02,3.42,1.86,1.35,3.64)});await tap(box.width/2,box.height/2);ok(await p.isVisible('#art')&&(await p.innerText('#art')).trim()=='Close','photo opens, no caption',await p.innerText('#art'));await shot('photo');await p.keyboard.press('Escape');ok(!await p.isVisible('#art'),'photo closes',0);
+await p.evaluate(()=>{put(.02,3.42,1.86,1.35,3.64)});await tap(box.width/2,box.height/2);const gf=async n=>{ok(await p.isVisible('#art')&&/Baruch Hadaya.s grandfather/.test(await p.innerText('#art')),n+' opens with its caption',await p.innerText('#art'));await p.waitForFunction(()=>document.querySelector('#art img').naturalWidth>0);await shot(n);await p.keyboard.press('Escape');ok(!await p.isVisible('#art'),n+' closes',0)};await gf('photo');
+await p.evaluate(()=>{put(.02,3.6,1.86,1.27,4.1)});await tap(box.width/2,box.height/2);await gf('drawing');
 await p.evaluate(()=>document.getElementById('tour').click());await p.evaluate(()=>run(500));ok(await p.$$eval('.badge',b=>b.every(x=>x.hidden)),'badges hidden on tour',0);
 console.log(name,JSON.stringify(bad));await b.close()};
 await Promise.all([run('desk',{viewport:{width:1100,height:680}}),run('phone',devices['iPhone 13'])]);s.close()})()

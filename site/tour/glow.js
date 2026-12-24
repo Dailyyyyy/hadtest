@@ -13,13 +13,20 @@ const inner = `${outline} void main(){ float d = edge((q - mid) * size); gl_Frag
 const outer = `${outline} uniform float fill; void main(){ float d = edge((q - mid) * size); vec2 b = size * (.5 - abs(q - .5)); float a = d > 0. ? exp(-d / .05) : max(exp(d / .014), fill);
   gl_FragColor = vec4(1., .85, .42, min(1., a * on * .95) * smoothstep(0., .05, min(b.x, b.y))); }`;
 
+// a rounded thing, such as a cushion: brighter in its own colour, with gold along its rim
+const roundVertex = 'varying vec3 n, e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; e = -p.xyz; gl_Position = projectionMatrix * p; }';
+const roundInner = 'uniform float on; void main(){ gl_FragColor = vec4(vec3(1., .9, .68) * on * .8, 1.); }';
+const roundOuter = 'varying vec3 n, e; uniform float on; void main(){ float r = 1. - abs(dot(normalize(n), normalize(e))); gl_FragColor = vec4(1., .8, .38, on * (.1 + .8 * r * r)); }';
+
 export function createGlow({ scene, S, still }) {
   const list = [];
-  function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide }) {
+  function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide, parts }) {
     const uniforms = { size: { value: new THREE.Vector2(...size) }, mid: { value: new THREE.Vector2(...mid) }, half_: { value: new THREE.Vector2(w / 2, h / 2) }, arch: { value: new THREE.Vector2(...arch) }, on: { value: 0 }, fill: { value: fill } };
     const base = { uniforms, vertexShader, side, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-    const g = geometry || new THREE.PlaneGeometry(...size), o = new THREE.Group();
-    o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: inner, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor })), new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: outer })));
+    const o = new THREE.Group(), dst = { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor };
+    if (parts) for (const q of parts) for (const m of [{ fragmentShader: roundInner, ...dst }, { fragmentShader: roundOuter }]) { const c = new THREE.Mesh(q.geometry.clone(), new THREE.ShaderMaterial({ ...base, vertexShader: roundVertex, ...m })); c.position.copy(q.position); c.quaternion.copy(q.quaternion); o.add(c); }
+    const g = parts ? null : geometry || new THREE.PlaneGeometry(...size);
+    if (g) o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: inner, ...dst })), new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: outer })));
     o.children.forEach((m, i) => { m.renderOrder = 5 + i; }); o.visible = false; list.push({ target, o, on: uniforms.on, k }); return o;
   }
   const hang = (target, w, h, out, o, a = target) => { const m = light(target, w, h, o); m.position.copy(V(...a.at)).add(new THREE.Vector3(a.n[0], 0, -a.n[1]).multiplyScalar(out)); m.rotation.y = Math.atan2(a.n[0], -a.n[1]); scene.add(m); };
@@ -32,14 +39,16 @@ export function createGlow({ scene, S, still }) {
   { const [w, h] = S.door.leaf, m = light('door', w, h, { side: THREE.DoubleSide, fill: .1, k: .8 }); m.position.set(w / 2, h / 2, 0); S.door.group.add(m); }
   { const o = S.nook, h = o.h1 - o.h0; hang('nook', o.w, h, .012, { arch: [o.w / 2, o.r], fill: .1, k: .8 }, { at: [o.x, o.h0 + h / 2, o.d], n: [-1, 0] }); }
 
+  for (const s of S.seats) { s.body = light(s, 1, 1, { parts: s.parts }); scene.add(s.body); s.body.updateMatrixWorld(true); }
+
   let t = 0;
   return {
     list, BEAT,
-    // hot: what is pointed at. quiet: nothing swells, such as while one object is looked at closely
-    update(dt, hot, quiet) {
+    // hot: what is pointed at. quiet: nothing swells, such as while one object is looked at closely. off: says what cannot be clicked from here
+    update(dt, hot, quiet, off) {
       t += dt; const s = .5 - .5 * Math.cos(t / BEAT * 2 * Math.PI), swell = quiet ? 0 : still ? .4 : .62 * s * s * (3 - 2 * s);
       for (const l of list) {
-        const want = l.target === hot ? 1 : swell * l.k;
+        const want = off(l.target) ? 0 : l.target === hot ? 1 : swell * l.k;
         l.on.value = still ? want : l.on.value + (want - l.on.value) * (1 - Math.exp(-dt * 7)); l.o.visible = l.on.value > .004;
       }
     },

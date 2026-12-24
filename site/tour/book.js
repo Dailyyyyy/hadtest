@@ -7,8 +7,9 @@ export function createBook({ still, onClose }) {
   const move = (a, b) => still ? null : box.animate([{ transform: a, borderRadius: '2px' }, { transform: b }], { duration: 620, easing: 'cubic-bezier(.3,.7,.2,1)' });
   frame.addEventListener('load', () => { if (!frame.getAttribute('src')) return; box.classList.add('ready');
     try { frame.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !frame.contentDocument.querySelector('dialog[open]')) close(); }); } catch {} }); // some hosts keep the two pages apart
-  function open(rect) {
-    clearTimeout(timer); from = rect; box.hidden = $('shade').hidden = false; openedAt = performance.now(); $('stage').classList.add('reading'); if (!frame.getAttribute('src')) frame.src = 'book/index.html';
+  function open(rect, part) { // part: names (the black book) or quotes (the red one)
+    box.dataset.part = part; const page = 'book/index.html' + (part === 'names' ? '#names' : '#library');
+    clearTimeout(timer); from = rect; box.hidden = $('shade').hidden = false; openedAt = performance.now(); $('stage').classList.add('reading'); if (frame.getAttribute('src') !== page) frame.src = page;
     move(rack(), 'none'); $('bookclose').focus({ preventScroll: true });
   }
   function close() {

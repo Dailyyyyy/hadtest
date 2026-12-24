@@ -93,7 +93,7 @@ const places = [
   at('Reading desk', .45, 1.75, 1.35, 1.0, -.1, 'Books and a chair by the pendant wall'),
   at('Seating', .95, 3.0, -.7, .95, 1.95, 'Two red armchairs and the glass table'),
   at('Zoola', .02, 3.42, 1.86, 1.27, 3.62, 'The Zoola, a cushioned nook with art above it'),
-  at('Zoola window', 1.62, 3.42, 2.76, .62, 3.5, 'Sit down and look out at the Cardo', .82),
+  at('Zoola window', 1.62, 3.42, 2.76, .54, 3.5, 'Choose a red seat to sit down inside', .82),
   at('Stone niche', .55, .35, -1.4, 1.25, .05, 'Rough stone wall behind glass'),
   at('Mirror', .6, 3.3, .85, 1.2, 4.7, 'The mirror above the painted chest'),
   at('Workshop counter', -.45, 3.95, -3.6, 1.25, 4.0, 'Look over the counter at the goldsmiths\u2019 benches'),
@@ -121,11 +121,12 @@ function moveDoor(dt) {
 }
 
 function go(p) {
+  if (seat) return standUp(() => go(p));
   p = doorstep(p);
   closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
   $('hint').classList.add('off'); mark(places.find(q => q.name === p.name) || null); if (p.note) say(p.note);
   if (still) { me.x = p.x; me.d = p.d; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
-  sitAt = EYE; auto = { path: route(p.x, p.d), yaw: p.yaw, pitch: p.pitch, eye: p.eye || EYE, v: 0, done: p.done };
+  sitAt = EYE; auto = { path: route(p.x, p.d), yaw: p.yaw, pitch: p.pitch, eye: p.eye || EYE, v: 0, done: p.done, back: p.back };
 }
 function tourNext() { const p = places[tourAt]; go({ ...p, done: () => { dwell = still ? 5 : 3.2; } }); mark(p); }
 function startTour() { touring = true; tourAt = 0; $('tour').textContent = 'Stop tour'; tourNext(); }
@@ -137,14 +138,14 @@ const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
 const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
 addEventListener('keydown', e => { if (!photoBox.hidden || book.isOpen) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else closeArt(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else if (seat) standUp(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
 canvasEl.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') { mouse = { clientX: e.clientX, clientY: e.clientY }; hover(); } return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
-  if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
+  if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; if (seat) seat.look = null; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
 });
 const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.moved <= 6 && e.type === 'pointerup'; drag = null; if (tap) click(e); };
 canvasEl.addEventListener('pointerup', up); canvasEl.addEventListener('pointercancel', up);
@@ -155,6 +156,9 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function pick(e) {
   const r = canvasEl.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, cam);
   const o = ray.ray.origin, d = ray.ray.direction; let best = null, bt = 1e9;
+  const arch = (S.nook.x - o.x) / d.x, passes = arch <= 0 || underArch(o.y + d.y * arch, -(o.z + d.z * arch)); // the wall around the Zoola
+  const seatHit = () => { let b = null, B = 1e9; if (passes && (seat || Math.hypot(me.x - NOOK.at[0], me.d - NOOK.at[2]) < 6 && sees(o, V(...NOOK.at), 1))) for (const s of S.seats) if (s !== seat?.s) { const q = ray.intersectObject(s.body, true)[0]; if (q && q.distance < B) { B = q.distance; b = { seat: s }; } } return b; };
+  if (seat && !passes) return seatHit();
   for (const c of [...S.cases, ...S.arts]) { // jewellery cases and the captioned art
     const n = new THREE.Vector3(c.n[0], 0, -c.n[1]), p = V(...c.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt || (c.from && t > 5)) continue;
     const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < c.hh / 2 && Math.hypot(h.x, h.z) < c.w / 2 + .02 && sees(o, p, t)) { best = c.from ? { art: c } : { kase: c, uv: caseUV(c, h) }; bt = t; }
@@ -165,12 +169,14 @@ function pick(e) {
   }
   { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
   { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
+  if (!best || best.nook) { const s = seatHit(); if (s) return s; }
   if (d.y < -.01) { const t = -o.y / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
   return best;
 }
-const crossing = (o, bx, bd) => S.solids.reduce((m, s) => { const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
+const underArch = (y, d) => { const n = S.nook, q = (d - n.d) / (n.w / 2); return Math.abs(q) < 1 && y < n.h1 - n.r + n.r * Math.sqrt(1 - q * q); };
+const crossing = (o, bx, bd) => S.solids.reduce((m, s) => { if (seat && s.nook) return m; const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
 const open = (o, x, d) => crossing(o, x, d) > .99; // nothing solid between the visitor and that bit of floor
-function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; for (const s of S.solids) { if (s.low && p.y > .6) continue; const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
+function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; if (seat && bx < S.nook.x) { const k = (S.nook.x - ax) / (bx - ax); if (!underArch(o.y + (p.y - o.y) * k, ad + (bd - ad) * k)) return false; } for (const s of S.solids) { if (s.low && p.y > .6 || seat && s.nook) continue; const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
 // where a point (relative to the case centre) falls in the case picture, and back
 const caseUV = (c, h) => [.5 + (h.x * -c.n[1] + h.z * -c.n[0]) / c.w, .5 - h.y / c.hh];
 const casePoint = (c, [u, v]) => new THREE.Vector3((u - .5) * c.w * -c.n[1], (.5 - v) * c.hh, (u - .5) * c.w * -c.n[0]).add(V(...c.at));
@@ -189,28 +195,59 @@ const badges = S.arts.map(a => {
 });
 // two more, that take the visitor somewhere: through the front door, and into the window seat
 const NOOK = { at: [1.84, .72, 3.62], w: 1.5 }, sit = () => go(places.find(p => p.name === 'Zoola window'));
-const ways = [['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
+const chair = '<path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M4 11h2v4h12v-4h2v7H4zM6 18v2M18 18v2"/>';
+const ways = [...S.seats.map(s => ['seat-' + s.id, `Sit on the ${s.id} seat`, () => sitDown(s), chair]), ['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'badge'; b.id = 'to-' + id; b.hidden = true; b.title = label; b.setAttribute('aria-label', label);
   b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
   b.onclick = () => { if (touring) stopTour(); act(); canvasEl.focus({ preventScroll: true }); }; $('stage').insertBefore(b, $('cap')); return { id, b };
 });
 function showWays() {
-  const free = !focus && !touring && !auto;
+  const free = !focus && !touring && !auto && !seat;
   for (const { id, b } of ways) {
-    const at = id === 'door' ? S.door.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
-    if (free && (id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
+    const place = S.seats.find(s => id === 'seat-' + s.id), at = id === 'door' ? S.door.at : place ? place.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
+    if (free && (id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : place ? me.x >= 1.3 && l < 1.6 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
 // Everything clickable has a light in it. The buttons beside an object light it up too
 const glow = createGlow({ scene, S, still }); let hot = null, over = null;
 const lights = (b, of) => { for (const t of ['pointerenter', 'focus']) b.addEventListener(t, e => { if (e.pointerType !== 'touch') over = of(); }); for (const t of ['pointerleave', 'blur', 'click']) b.addEventListener(t, () => { over = null; }); };
-badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' ? 'door' : 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
+badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' ? 'door' : S.seats.find(s => id === 'seat-' + s.id) || 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
 let tagged = null;
+// ---------- sitting in the Zoola: under the arch and onto a seat, with the studio on one side and the window on the other ----------
+let seat = null; // { s: the seat, or null while getting up, t: 0 to 1 on the way, from, to, look: where the eyes turn, view }
+const FRONT = places.find(p => p.name === 'Zoola window'), SIT = .74;
+const gaze = (s, view) => { const [x, h, d] = s[view]; return { yaw: yawTo(s.x, s.d, x, d), pitch: Math.atan2(h - SIT, Math.hypot(x - s.x, d - s.d)) }; };
+function slide(s, to, then) {
+  if (!seat) sitView = 'studio'; const look = s && gaze(s, sitView);
+  seat = { s, t: still ? 1 : 0, from: { x: me.x, d: me.d, eye: me.eye }, to, look, then }; auto = null; $('hint').classList.add('off'); seatBar();
+}
+let sitView = 'studio';
+function seatBar() { const on = !!seat?.s, near = !seat && !auto && !touring && !focus && Math.hypot(me.x - FRONT.x, me.d - FRONT.d) < .35; $('sit').hidden = !on && !near; $('sitview').hidden = !on; $('sitview').textContent = sitView === 'studio' ? 'Window view' : 'Studio view'; }
+function sitDown(s) {
+  if (touring) stopTour(); const down = () => { $('note').classList.remove('on'); slide(s, { x: s.x, d: s.d, eye: SIT }); };
+  if (seat || Math.hypot(me.x - FRONT.x, me.d - FRONT.d) < .3 && !auto) return down();
+  go({ ...FRONT, note: '', yaw: yawTo(FRONT.x, FRONT.d, s.at[0], s.at[2]), pitch: -.3, done: down });
+}
+function standUp(then) {
+  if (!seat) return then?.(); if (!seat.s) { if (then) seat.then = then; return; } const had = $('sit').contains(document.activeElement);
+  slide(null, { x: FRONT.x, d: FRONT.d, eye: FRONT.eye }, then); if (had) canvasEl.focus({ preventScroll: true });
+}
+function moveSeat(dt) {
+  const q = seat; q.t = Math.min(1, q.t + dt / 1.5); const e = q.t * q.t * (3 - 2 * q.t), side = q.s ? e * e : 1 - (1 - e) ** 2; // through the middle of the arch, then to the side, and back the same way
+  me.x = q.from.x + (q.to.x - q.from.x) * e; me.d = q.from.d + (q.to.d - q.from.d) * side; me.eye = sitAt = q.from.eye + (q.to.eye - q.from.eye) * e;
+  if (q.look) { const k = still ? 1 : 1 - Math.exp(-dt * 3.2); me.yaw = turn(me.yaw, q.look.yaw, k); me.pitch += (q.look.pitch - me.pitch) * k; }
+  if (!q.s && q.t >= 1) { seat = null; sitAt = EYE; if (still) me.eye = EYE; q.then?.(); }
+}
+$('sitview').onclick = () => { if (!seat?.s) return; sitView = sitView === 'studio' ? 'window' : 'studio'; seat.look = gaze(seat.s, sitView); seatBar(); };
+// back out into the studio, stepping backwards, with the Zoola still in view
+$('situp').onclick = () => { stopTour(); go({ ...places.find(p => p.name === 'Zoola'), back: 1 }); canvasEl.focus({ preventScroll: true }); };
+// what a click cannot reach from where the visitor is
+const outOfReach = t => S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
 function viewArt(a) {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
-  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; storyButtons(); $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); } });
+  go({ ...at('', q.x, q.d, a.at[0], a.at[1], a.at[2], '', a.eye || EYE), done: () => { linger = a.sayings && !still ? 0 : Infinity; focus = { kase: a, art: a, item: null, held: false }; $('note').classList.remove('on'); $('captitle').textContent = a.title; $('capby').textContent = a.by; $('capby').hidden = !a.by; $('capsay').hidden = !a.sayings; storyButtons(); $('cap').hidden = false; $('capclose').focus({ preventScroll: true }); hover(); if (a.book) flipBooks(); } });
 }
 // the painting doubles as the screen for the Smart Sayings
 const LINGER = 4; let linger = 0; // seconds at the painting before the memorial video starts by itself
@@ -225,13 +262,18 @@ function storyButtons() {
   const story = !!focus?.art?.story && !sayings.item, reads = !!focus?.art?.book;
   // playing here is a button and never a link: some hosts open a link's page even when the click is handled
   const here = reads || sayings.canPlay(STORY); $('capplay').hidden = !(story || reads) || !here; $('capwatch').hidden = !story || here; $('caplink').hidden = !story && !reads; $('caphear').hidden = !story; $('cap').classList.toggle('many', story || reads);
-  $('capplay').textContent = reads ? 'Open the book' : 'Play the story';
+  $('capplay').textContent = reads ? 'Open the book' : 'Play the story'; $('capflip').hidden = !reads; if (reads) bookName();
   $('caplink').textContent = reads ? 'Get the iPhone app' : 'Read about it'; $('caplink').href = reads ? BOOK.app : STORY.page;
 }
 // Hadaya's Book: it comes out of the rack and opens over the studio
 const BOOK = { app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
 const book = createBook({ still, onClose: () => { mouse = null; if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
-const openBook = () => { const c = focus.art, a = toStage(casePoint(c, [0, 0]), 4), b = toStage(casePoint(c, [1, 1]), 4); keys.clear(); book.open(a && b ? [...a, ...b] : null); };
+const bookName = () => { $('capby').textContent = S.books.front ? 'Quotes, the red book' : 'Names, the black book'; $('capby').hidden = false; };
+// the two books change places
+let flip = -1; const flipBooks = () => { if (flip < 0) flip = still ? 1 : 0; };
+function moveBooks(dt) { if (flip < 0) return; flip = Math.min(1, flip + dt / 1.5); S.books.pose(flip); if (flip < 1) return; flip = -1; S.books.front = 1 - S.books.front; S.books.pose(0); if (focus?.art?.book) bookName(); }
+$('capflip').onclick = flipBooks;
+const openBook = () => { const c = focus.art, a = toStage(casePoint(c, [0, 0]), 4), b = toStage(casePoint(c, [1, 1]), 4); keys.clear(); const f = flip >= .3 ? 1 - S.books.front : S.books.front; book.open(a && b ? [...a, ...b] : null, S.books.list[f].id); };
 $('capwatch').onclick = hush; $('capplay').onclick = () => { hush(); if (focus?.art?.book) return openBook(); sayings.pick(STORY); };
 $('caphear').onclick = () => {
   if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
@@ -242,7 +284,7 @@ $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
     const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
-    if (!focus && !touring && !auto && l < 3.4 && side(me.d) === side(a.at[2]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
+    if (!focus && !touring && !auto && !(seat?.t < 1) && l < 3.4 && side(me.d) === side(a.at[2]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
@@ -279,15 +321,15 @@ function lookAtCase(dt) { // ease towards the case, or closer to the chosen piec
   me.yaw = turn(me.yaw, Math.atan2(dx, dd), k); me.pitch += (Math.atan2(p.y - me.eye, l) - me.pitch) * k; cam.fov += (clamp(f, 14, 80) - cam.fov) * k; cam.updateProjectionMatrix();
 }
 function overlay() {
-  cam.updateMatrixWorld(); showBadges(); showWays(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
+  cam.updateMatrixWorld(); showBadges(); showWays(); seatBar(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   let best = null, B = 1e9; // of the showcases in view, the one most in front
-  for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) { const e = Math.abs(q[0] - canvasEl.clientWidth / 2); if (e < B) { B = e; best = [[clamp(q[0], 84, canvasEl.clientWidth - 84), q[1]], c.id]; } } } }
+  for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto && !seat) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) { const e = Math.abs(q[0] - canvasEl.clientWidth / 2); if (e < B) { B = e; best = [[clamp(q[0], 84, canvasEl.clientWidth - 84), q[1]], c.id]; } } } }
   tagged = best && best[1]; best ? shop.tag(...best) : shop.tag(null);
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
   const near = focus?.kase; // close to an object, only what a click would open lights up
-  hot = !h ? null : h.door ? 'door' : h.nook ? 'nook' : h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
+  hot = !h ? null : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
   if (near && !focus.art) shop.hot(h && h.kase === near ? shop.hit(...h.uv, near.hh / near.w) : null);
   canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
@@ -295,9 +337,10 @@ function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
   if (h.door) return throughDoor();
   if (h.nook) return sit();
+  if (h.seat) return sitDown(h.seat);
   if (h.photo) return openPhoto(h.photo);
   if (focus?.art?.sayings && h.art === focus.art) return sayings.main();
-  if (focus?.art?.book && h.art === focus.art) return openBook();
+  if (focus?.art?.book && h.art === focus.art) return flipBooks();
   if (h.art) return focus?.art === h.art ? closeArt() : viewArt(h.art);
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
@@ -305,7 +348,7 @@ function click(e) {
   else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d }); aim(f); flash = 1; }
 }
 let photoAt = 0; // a tap that opens the photo also sends a click to the backdrop just after; ignore that one
-function openPhoto(a) { auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = 'An old framed photograph'; photoBox.hidden = false; $('artclose').focus(); }
+function openPhoto(a) { auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
 function closePhoto() { if (photoBox.hidden) return; photoBox.hidden = true; canvasEl.focus({ preventScroll: true }); }
 $('artclose').onclick = closePhoto; photoBox.onclick = e => { if (e.target === photoBox && performance.now() - photoAt > 500) closePhoto(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !photoBox.hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
@@ -328,25 +371,26 @@ function update(dt) {
   const f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) - stick.y, s = (keys.has('sr') ? 1 : 0) - (keys.has('sl') ? 1 : 0) + stick.x * .55;
   me.yaw += ((keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x * .55) * dt * 1.7;
   const L = Math.max(1, Math.hypot(f, s)); let moving = 0;
-  if (f || s) { const v = 1.45 * dt / L, a = Math.sin(me.yaw), b = Math.cos(me.yaw); step((a * f + b * s) * v, (b * f - a * s) * v); moving = 1; }
+  if (seat) { if (seat.s && Math.hypot(f, keys.has('sr') || keys.has('sl') ? 1 : 0) > .35) standUp(); moveSeat(dt); }
+  else if (f || s) { const v = 1.45 * dt / L, a = Math.sin(me.yaw), b = Math.cos(me.yaw); step((a * f + b * s) * v, (b * f - a * s) * v); moving = 1; }
   if (auto) {
     const t = auto.path[0];
     if (t) {
       const dx = t.x - me.x, dd = t.d - me.d, l = Math.hypot(dx, dd), last = auto.path.length === 1; auto.v = Math.min(auto.v + dt * 2.2, 1.35, last ? .25 + l * 1.7 : 9);
       const waits = S.door.open < .55 && side(me.d) !== side(t.d) && Math.abs(me.d - S.door.d) < 1; // let the door open first
       if (!waits) { const m = Math.min(l, auto.v * dt); if (l > 1e-4) { me.x += dx / l * m; me.d += dd / l * m; } moving = 1; if (l < .03) auto.path.shift(); }
-      const ends = last && auto.yaw !== undefined && l < 1.0; me.yaw = turn(me.yaw, ends ? auto.yaw : Math.atan2(dx, dd), 1 - Math.exp(-dt * (ends ? 3.2 : 2.6))); me.pitch += ((ends ? auto.pitch : -.04) - me.pitch) * (1 - Math.exp(-dt * 2.5));
+      const ends = auto.back || last && auto.yaw !== undefined && l < 1.0; // stepping back keeps the eyes ahead me.yaw = turn(me.yaw, ends ? auto.yaw : Math.atan2(dx, dd), 1 - Math.exp(-dt * (ends ? 3.2 : 2.6))); me.pitch += ((ends ? auto.pitch : -.04) - me.pitch) * (1 - Math.exp(-dt * 2.5));
     } else if (auto.yaw !== undefined) { me.yaw = turn(me.yaw, auto.yaw, 1 - Math.exp(-dt * 4)); me.pitch += (auto.pitch - me.pitch) * (1 - Math.exp(-dt * 4)); if (Math.abs(turn(0, auto.yaw - me.yaw, 1)) < .004) { const d = auto.done; sitAt = auto.eye; auto = null; d?.(); } }
     else auto = null;
   }
   { const near = auto ? auto.path.length < 2 && (!auto.path[0] || Math.hypot(auto.path[0].x - me.x, auto.path[0].d - me.d) < .7) : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
-  turnStory(dt); if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
+  turnStory(dt); moveBooks(dt); if (focus && !focus.held) lookAtCase(dt); else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   moveDoor(dt);
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus);
+  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach);
 }
 let last = 0;
 function frame(t) {
@@ -356,7 +400,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 const [bytes] = await Promise.all([light, texReady]);
-applyLight(S.root, bytes); mergeStatic(S.root, [S.door.group, S.story]); buildGrid(); mark(places[0]);
+applyLight(S.root, bytes); S.books.settle(); mergeStatic(S.root, [S.door.group, S.story]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
