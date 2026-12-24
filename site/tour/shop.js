@@ -17,7 +17,7 @@ export function createShop({ onOpen, onPick, onClose }) {
     for (const g of c.groups) {
       const ul = el('ul'); body.append(el('h3', { textContent: g }), ul);
       for (const p of c.items.filter(p => p.group === g)) {
-        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p) }, el('img', { src: photo(p, 1), alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: p.price ? '$' + p.price : '' }));
+        const b = el('button', { type: 'button', className: 'row', onclick: () => pick(p), onpointerenter: () => hot(p), onpointerleave: () => hot(null) }, el('img', { src: photo(p, 1), alt: '', width: 72, height: 70 }), el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: p.here })), el('span', { className: 'price', textContent: p.price ? '$' + p.price : '' }));
         b.dataset.id = p.id; if (p.id === focusId) back = b; ul.append(el('li', {}, b));
       }
     }
@@ -34,6 +34,7 @@ export function createShop({ onOpen, onPick, onClose }) {
     paint(); show(h); onPick(p);
   }
   const paint = () => dots.forEach(d => { d.el.classList.toggle('on', d.item === item); d.el.classList.toggle('dim', !!item && d.item !== item); });
+  const hot = p => dots.forEach(d => d.el.classList.toggle('hot', d.item === p)); // the piece pointed at, in the case or in the list
   function open(id) {
     kase = id; panel.hidden = false; marks.textContent = ''; dots = SHOWCASES[id].items.flatMap(p => spots(p).map(at => { const i = marks.appendChild(el('i')); i.dataset.id = p.id; i.classList.toggle('many', spots(p).length > 1); return { item: p, at, el: i }; })); onOpen(id); list();
   }
@@ -42,7 +43,7 @@ export function createShop({ onOpen, onPick, onClose }) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && kase) { if (item) list(item.id); else close(); } });
 
   return {
-    open, close, pick, get kase() { return kase; }, get item() { return item; },
+    open, close, pick, hot, get kase() { return kase; }, get item() { return item; },
     // the piece nearest to a tap, in case-picture coordinates
     hit(u, v, ratio) { let b = null, B = .16; for (const p of SHOWCASES[kase].items) for (const at of spots(p)) { const e = Math.hypot(at[0] - u, (at[1] - v) * ratio); if (e < B) { B = e; b = p; } } return (SHOWCASES[kase].unlisted || []).some(q => Math.hypot(q[0] - u, (q[1] - v) * ratio) < B) ? null : b; },
     // move the markers with the camera; project returns stage pixels or null

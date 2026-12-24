@@ -1,0 +1,47 @@
+// A light in everything that can be clicked: it swells and fades slowly, and stays on while the object is pointed at.
+import * as THREE from 'three';
+import { V } from './scene.js';
+
+const BEAT = 4.4, M = .17; // seconds from one swell to the next; how far the light reaches past the edge, in metres
+// distance to the outline: a rectangle, or one with a round top (r wide, k high)
+const outline = `varying vec2 q; uniform vec2 size, half_, mid, arch; uniform float on;
+float edge(vec2 p){ float c = half_.y - arch.y; if (arch.x > 0. && p.y > c) return length(vec2(p.x, (p.y - c) * arch.x / arch.y)) - arch.x; vec2 d = abs(p) - half_; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }`;
+const vertexShader = 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+// the object itself gets brighter, in its own colours
+const inner = `${outline} void main(){ float d = edge((q - mid) * size); gl_FragColor = vec4(vec3(1., .9, .68) * on * .52 * smoothstep(.006, -.012, d), 1.); }`;
+// and a golden light comes out from behind its edge
+const outer = `${outline} uniform float fill; void main(){ float d = edge((q - mid) * size); vec2 b = size * (.5 - abs(q - .5)); float a = d > 0. ? exp(-d / .05) : max(exp(d / .014), fill);
+  gl_FragColor = vec4(1., .85, .42, min(1., a * on * .95) * smoothstep(0., .05, min(b.x, b.y))); }`;
+
+export function createGlow({ scene, S, still }) {
+  const list = [];
+  function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide }) {
+    const uniforms = { size: { value: new THREE.Vector2(...size) }, mid: { value: new THREE.Vector2(...mid) }, half_: { value: new THREE.Vector2(w / 2, h / 2) }, arch: { value: new THREE.Vector2(...arch) }, on: { value: 0 }, fill: { value: fill } };
+    const base = { uniforms, vertexShader, side, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+    const g = geometry || new THREE.PlaneGeometry(...size), o = new THREE.Group();
+    o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: inner, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor })), new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: outer })));
+    o.children.forEach((m, i) => { m.renderOrder = 5 + i; }); o.visible = false; list.push({ target, o, on: uniforms.on, k }); return o;
+  }
+  const hang = (target, w, h, out, o, a = target) => { const m = light(target, w, h, o); m.position.copy(V(...a.at)).add(new THREE.Vector3(a.n[0], 0, -a.n[1]).multiplyScalar(out)); m.rotation.y = Math.atan2(a.n[0], -a.n[1]); scene.add(m); };
+  for (const c of S.cases) hang(c, c.w, c.hh, .032, { arch: [c.w / 2, Math.min(c.hh * .5, c.w * .53)] });
+  for (const a of S.arts) {
+    if (a.mesh) { const m = light(a, a.w * .96, a.hh, { arch: [a.w * .48, a.w * .42], geometry: a.mesh.geometry.clone(), size: a.size, mid: a.mid, side: THREE.DoubleSide, fill: .12 }); m.position.copy(a.mesh.position); scene.add(m); } // carved in the curved wall
+    else hang(a, a.w, a.hh, .006, { fill: a.book ? .2 : .05 });
+  }
+  for (const p of S.photos) hang(p, p.w, p.hh, .006, { fill: .05 });
+  { const [w, h] = S.door.leaf, m = light('door', w, h, { side: THREE.DoubleSide, fill: .1, k: .8 }); m.position.set(w / 2, h / 2, 0); S.door.group.add(m); }
+  { const o = S.nook, h = o.h1 - o.h0; hang('nook', o.w, h, .012, { arch: [o.w / 2, o.r], fill: .1, k: .8 }, { at: [o.x, o.h0 + h / 2, o.d], n: [-1, 0] }); }
+
+  let t = 0;
+  return {
+    list, BEAT,
+    // hot: what is pointed at. quiet: nothing swells, such as while one object is looked at closely
+    update(dt, hot, quiet) {
+      t += dt; const s = .5 - .5 * Math.cos(t / BEAT * 2 * Math.PI), swell = quiet ? 0 : still ? .4 : .62 * s * s * (3 - 2 * s);
+      for (const l of list) {
+        const want = l.target === hot ? 1 : swell * l.k;
+        l.on.value = still ? want : l.on.value + (want - l.on.value) * (1 - Math.exp(-dt * 7)); l.o.visible = l.on.value > .004;
+      }
+    },
+  };
+}

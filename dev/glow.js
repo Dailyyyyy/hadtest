@@ -1,0 +1,26 @@
+// The light in everything clickable: node dev/glow.js. Pictures go to dev/t_glow: at rest, at the top of a swell, pointed at.
+const {chromium,devices}=require('playwright'),serve=require('./serve.js'),fs=require('fs');(async()=>{const s=await serve(__dirname+'/../web'),out=__dirname+'/t_glow';fs.mkdirSync(out,{recursive:true});
+const run=async(name,o)=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await(await b.newContext(o)).newPage(),bad=[],ok=(x,m,v)=>{if(!x)bad.push(m+' '+JSON.stringify(v))};p.setDefaultTimeout(9000);p.on('pageerror',e=>bad.push('ERR '+e.message));p.on('console',m=>/WebGL|THREE/.test(m.text())&&m.type()=='error'&&bad.push(m.text().slice(0,300)));
+try{await p.goto(`http://127.0.0.1:${s.address().port}/index.html`);await p.waitForFunction('window.studio',null,{timeout:50000});
+await p.evaluate(()=>{window.requestAnimationFrame=()=>0;window.now=0;window.run=n=>{for(let i=0;i<n;i++){studio.update(1/30);now+=1/30}studio.render()};
+ window.phase=f=>{const B=studio.glow.BEAT;let n=Math.round(((f*B-now%B)+2*B)%B*30);run(n+Math.round(B*30))};window.on=()=>Object.fromEntries(studio.glow.list.map(l=>[l.target.id||(l.target.src?'photo':l.target),+l.on.value.toFixed(2)]));
+ window.put=(x,d,tx,h,td)=>{Object.assign(studio.me,{x,d,yaw:Math.atan2(tx-x,td-d),pitch:Math.atan2(h-1.6,Math.hypot(tx-x,td-d))})}});
+const box=await p.$('#view').then(e=>e.boundingBox()),shot=f=>p.screenshot({path:`${out}/${name}-${f}.png`,scale:'css'}),still=o.reducedMotion=='reduce';let q;
+await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>on());ok(Object.keys(q).length==19,'19 lights',q);
+if(still){ok(Object.values(q).every(v=>v>.2&&v<.5),'steady',q);const a=JSON.stringify(q);await p.evaluate(()=>phase(.5));ok(a==JSON.stringify(await p.evaluate(()=>on())),'no blinking',0)}
+else{ok(Object.values(q).every(v=>v<.1),'dark between swells',q);await p.evaluate(()=>phase(.53));q=await p.evaluate(()=>on());ok(Object.values(q).every(v=>v>.4&&v<.7),'swell',q);
+ // no jump from one picture to the next
+ const j=await p.evaluate(()=>{let m=0,l=on().W1;for(let i=0;i<140;i++){studio.update(1/30);now+=1/30;const v=studio.glow.list.find(x=>x.target.id=='W1').on.value;m=Math.max(m,Math.abs(v-l));l=v}return m});ok(j<.04,'smooth',j)}
+const views=[['hall',[.1,-3.4,.7,1.3,0],0],['story',[.35,-1.12,1.4,1.64,-1.12],'story'],['W2',[.6,.8,1.84,1.3,.8],'W2'],['book',[1.0,3.2,1.42,.4,4.9],'book'],['painting',[.02,3.42,1.86,1.7,4.05],'painting'],['photo',[.6,3.5,1.86,1.35,3.64],'photo'],['nook',[.1,3.4,1.86,.7,3.62],'nook'],['wall',[-.1,-3.7,-.88,1.35,-4.4],'wall'],['door',[-.15,-6.6,-.15,1.3,-4.95],'door']];
+for(const [n,v,id] of views){if(name!='phone')await p.mouse.move(box.width/2,box.height-1);await p.evaluate(v=>{put(...v);phase(.04)},v);await shot(n+'-0');await p.evaluate(()=>phase(.53));await shot(n+'-1');
+ if(!id||name!='desk')continue;const c=await p.evaluate(id=>{const w=document.getElementById('view'),e=[];for(let y=20;y<w.clientHeight;y+=12)for(let x=20;x<w.clientWidth;x+=12){const h=studio.pick({clientX:x,clientY:y});if(!h)continue;const t=h.door?'door':h.nook?'nook':h.photo?'photo':(h.art||h.kase||{}).id;if(t==id&&document.elementFromPoint(x,y)==w)e.push([x,y])}return e[Math.floor(e.length/2)]},id);
+ ok(c,'in view '+id,0);if(!c)continue;await p.mouse.move(...c);await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>on());ok(q[id]>.95,'lit '+id,q);ok(Object.entries(q).every(([k,x])=>k==id||x<.1),'only '+id,q);await shot(n+'-2')}
+if(name=='desk'){ // the button beside an object lights it too, and the floor lights nothing
+ await p.evaluate(()=>{put(.02,3.42,1.86,1.7,4.05);phase(.04)});await p.hover('#see-painting');await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>on());ok(q.painting>.95,'button lights',q);
+ await p.evaluate(()=>put(-.1,-3,-.1,1.2,1));await p.mouse.move(box.width*.56,box.height*.72);await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>[studio.arrow.material.opacity,...Object.values(on())]);ok(q[0]>.7&&q.slice(1).every(v=>v<.1),'floor',q);}
+// inside a showcase the lights rest and the pieces take over
+await p.evaluate(()=>{studio.go(studio.places.find(q=>q.kase=='W2'));run(500)});if(name!='phone')await p.mouse.move(2,2);await p.waitForTimeout(400);await p.evaluate(()=>{run(60);phase(.5)});q=await p.evaluate(()=>on());ok(await p.isVisible('#shop')&&Object.values(q).every(v=>v<.05),'quiet in a case',q);
+if(name=='desk'){const m=await p.$eval('#marks i[data-id=mirror-heart]',e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});await p.mouse.move(m[0]+3,m[1]+4);await p.evaluate(()=>run(20));ok((await p.$$eval('#marks .hot',a=>a.map(e=>e.dataset.id)))+''=='mirror-heart','piece lights',0);await p.waitForTimeout(400);await shot('piece');
+ await p.hover('#shop .row[data-id=rolling-ring]');ok((await p.$$eval('#marks .hot',a=>a.map(e=>e.dataset.id)))+''=='rolling-ring,rolling-ring','row lights the piece',0)}
+}catch(e){bad.push('STOP '+e.message.slice(0,300))}console.log(name,JSON.stringify(bad));await b.close()};
+const D={viewport:{width:1100,height:680}};await Promise.all([run('desk',D),run('phone',devices['iPhone 13']),run('calm',{...D,reducedMotion:'reduce'})]);s.close()})();

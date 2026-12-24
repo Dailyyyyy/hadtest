@@ -30,6 +30,7 @@ nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--i
 #marks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff}#marks i.dim{opacity:0}
 @media(max-width:600px){#marks i{left:-5px;top:-5px;width:10px;height:10px;border-width:1px}}
 #marks i.on{left:-34px;top:-34px;width:68px;height:68px;background:none;border-width:3px}#marks i.on.many{left:-20px;top:-20px;width:40px;height:40px}@media(max-width:600px){#marks i.on.many{left:-13px;top:-13px;width:26px;height:26px;border-width:2px}}
+#marks i:not(.on)::before,#marks i:not(.on)::after{content:'';position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,222,130,.95),rgba(255,222,130,.45) 45%,transparent);z-index:-1;opacity:0}#marks i:not(.on)::before{inset:-11px;animation:swell 4.4s ease-in-out infinite}#marks i::after{transition:opacity .25s}#marks i.hot::after{opacity:1}#marks i.dim.hot{opacity:1}#marks i.hot:not(.on){background:none;border-color:transparent}#marks i.hot:not(.on)::before{animation:none}#marks i:not(.on)::after{background:radial-gradient(closest-side,rgba(255,226,140,.3),rgba(255,222,130,.6) 55%,transparent)}@keyframes swell{50%{opacity:1}}
 #tag{position:absolute;left:0;top:0;background:var(--red);color:#fff}#tag:hover{background:#7d0d27}
 #stage .badge{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
 .badge svg{box-sizing:content-box;padding:7px;border-radius:50%;background:rgba(239,227,208,.9);transition:background .2s}.badge:hover svg{background:#fff}
@@ -64,7 +65,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 @media(max-height:480px){#saynow{padding-block:8px}#saynow.on::after{display:none}#saynow button{flex:none;padding:0 12px}#saynow p{font-size:16px}}
 @media(max-width:760px) and (orientation:landscape){#shop,#sayings{flex-basis:46%}}
 @media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,#marks i::before{transition:none!important;animation:none!important}#marks i:not(.on)::before{opacity:.5}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -73,7 +74,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <div id="stage">
 <canvas id="view" tabindex="0" aria-label="3D view of the Hadaya studio. Use the arrow keys to walk and turn."></canvas>
 <p id="note" role="status"></p>
-<p id="hint">Drag to look. Click the floor or a jewellery case to walk there, or use the arrow keys.</p>
+<p id="hint">Drag to look. Click the floor to walk, or anything that glows.</p>
 <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
 <div id="screen" hidden></div>
 <div id="marks" aria-hidden="true"></div>

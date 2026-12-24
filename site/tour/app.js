@@ -6,6 +6,7 @@ import { createShop, SHOWCASES, spots } from './shop.js';
 import { createSayings } from './screen.js';
 import { STORY } from './sayings.js';
 import { createBook } from './book.js';
+import { createGlow } from './glow.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EYE = 1.6, R = .2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -201,6 +202,11 @@ function showWays() {
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
+// Everything clickable has a light in it. The buttons beside an object light it up too
+const glow = createGlow({ scene, S, still }); let hot = null, over = null;
+const lights = (b, of) => { for (const t of ['pointerenter', 'focus']) b.addEventListener(t, e => { if (e.pointerType !== 'touch') over = of(); }); for (const t of ['pointerleave', 'blur', 'click']) b.addEventListener(t, () => { over = null; }); };
+badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' ? 'door' : 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
+let tagged = null;
 function viewArt(a) {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
@@ -276,10 +282,13 @@ function overlay() {
   cam.updateMatrixWorld(); showBadges(); showWays(); if (focus?.art) { if (sayings.item) { const c = focus.art, [w, h] = c.screen || [c.w, c.hh], u = w / c.w / 2, v = h / c.hh / 2, a = toStage(casePoint(c, [.5 - u, .5 - v]), 4), b = toStage(casePoint(c, [.5 + u, .5 + v]), 4); if (a && b) sayings.place(a, b, c.story ? eased() : 1); } return shop.tag(null); } if (focus) { shop.place(at => toStage(casePoint(focus.kase, at))); return shop.tag(null); }
   let best = null, B = 1e9; // of the showcases in view, the one most in front
   for (const c of S.cases) if (SHOWCASES[c.id] && !touring && !auto) { const l = Math.hypot(c.at[0] - me.x, c.at[2] - me.d), p = casePoint(c, [.5, 1.04]); if (l < 2.6 && sees(cam.position, V(...c.at), l)) { const q = toStage(p); if (q) { const e = Math.abs(q[0] - canvasEl.clientWidth / 2); if (e < B) { B = e; best = [[clamp(q[0], 84, canvasEl.clientWidth - 84), q[1]], c.id]; } } } }
-  best ? shop.tag(...best) : shop.tag(null);
+  tagged = best && best[1]; best ? shop.tag(...best) : shop.tag(null);
 }
 function hover() {
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
+  const near = focus?.kase; // close to an object, only what a click would open lights up
+  hot = !h ? null : h.door ? 'door' : h.nook ? 'nook' : h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
+  if (near && !focus.art) shop.hot(h && h.kase === near ? shop.hit(...h.uv, near.hh / near.w) : null);
   canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
@@ -302,7 +311,7 @@ $('artclose').onclick = closePhoto; photoBox.onclick = e => { if (e.target === p
 addEventListener('keydown', e => { if (e.key === 'Escape' && !photoBox.hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
 // thumb stick for touch screens
 const pad = $('pad'), knob = $('knob'); let pid = null;
-if (matchMedia('(pointer: coarse)').matches) { pad.hidden = false; $('hint').textContent = 'Drag to look. Tap the floor or a case to walk there.'; }
+if (matchMedia('(pointer: coarse)').matches) { pad.hidden = false; $('hint').textContent = 'Drag to look. Tap the floor to walk, or anything that glows.'; }
 const padMove = e => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; knob.style.transform = `translate(${stick.x * 34}px,${stick.y * 34}px)`; };
 pad.addEventListener('pointerdown', e => { pid = e.pointerId; pad.setPointerCapture(pid); takeOver(); padMove(e); }); pad.addEventListener('pointermove', e => e.pointerId === pid && padMove(e));
 for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, () => { pid = null; stick.x = stick.y = 0; knob.style.transform = ''; });
@@ -337,7 +346,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt);
+  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus);
 }
 let last = 0;
 function frame(t) {
@@ -349,5 +358,5 @@ function frame(t) {
 const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); mergeStatic(S.root, [S.door.group, S.story]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

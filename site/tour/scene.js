@@ -137,7 +137,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   for (const [a, b] of [[D.x0, xL], [xR, D.x1]]) for (const h of [.12, .84, 1.12]) bar(a, h, b, h, null, h == .12 ? .16 : .06);
   for (let i = 0; i < 24; i++) { const p = i / 24 * PI, q = (i + 1) / 24 * PI, a = V(dc - dw * cos(p), 1.72 + .74 * sin(p), D.d), b = V(dc - dw * cos(q), 1.72 + .74 * sin(q), D.d); rod(a, b, .03, frame); }
   { const s = new THREE.Shape(); s.moveTo(D.x0, 0); s.lineTo(D.x1, 0); s.lineTo(D.x1, 1.72); s.absellipse(dc, 1.72, dw, .74, 0, PI); const g = add(new THREE.ShapeGeometry(s, 24), glass, V(0, 0, D.d + .001)); g.visible = true; }
-  solids.push([D.x0, D.d, xL, D.d], [xR, D.d, D.x1, D.d]); const door = { group: doorG, open: 0, target: 0, way: 1, solid: [xL, D.d, xR, D.d], at: [dc, 1.24, D.d], w: D.x1 - D.x0, h: 2.4, d: D.d }; // way: which side it swings to, 1 is into the shop
+  solids.push([D.x0, D.d, xL, D.d], [xR, D.d, D.x1, D.d]); const door = { group: doorG, open: 0, target: 0, way: 1, solid: [xL, D.d, xR, D.d], at: [dc, 1.24, D.d], w: D.x1 - D.x0, h: 2.4, d: D.d, leaf: [LW, topH] }; // way: which side it swings to, 1 is into the shop
 
   // ---------- entrance hall + corridor ----------
   const b1 = { x0: -1.17, x1: 1.42, s: 1.88, t: 2.86 }, b2 = { x0: -1.45, x1: 1.86, s: 2.2, t: 3.05 };
@@ -283,11 +283,12 @@ export function buildStudio({ loadTex, onMirror = true }) {
   }
   vine(-1.04, 2.12, -2.16, 1.2, 620, green, greenD, [0, -1], .09); vine(-1.1, 1.8, -2.22, .85, 260, greenD, greenD); vine(-.3, 2.05, -.74, .75, 300, green, greenD, [1, 0], .07);
   for (const [x, d] of [[-.45, -1.6], [.1, -3.6], [.35, -3.6]]) { const c = d < -3; const p = c ? V(x, 2.42, d) : V(x, 1.92, d); const s = cyl(.035, .045, .09, black, p, 14); s.rotation.x = c ? 2.4 : .8; const e = add(new THREE.CircleGeometry(.036, 16), glow(0xffe2ac, 14), p.clone().add(new THREE.Vector3(0, c ? -.05 : .05, 0))); e.rotation.x = c ? PI / 2 : -PI / 2; }
+  const carved = []; // the two carvings, for the light in them
   // blind niche beside the door, switches, framed certificate, camera
   { const xm = (D.x0 + D.x1) / 2, hw = (D.x1 - D.x0) / 2 + .02; // follows the jamb and the start of the arch above it
     for (const [f, sx, u0, u1, v0, v1] of [['rel1', -1, -.24, 1.3, -.55, 1.12], ['rel2', 1, -.25, 1.22, -.6, 1.12]]) {
       const a = loadTex(`tex/${f}_a.png`), m = M2(0xf3efec, { map: tex(f + '.jpg'), alphaMap: a, transparent: true, depthWrite: false, alb: 0xcdbfac }); m.userData.thin = 0;
-      patch((u, v) => { const h = .98 + .74 * (1 - lerp(v1, v0, v)), t = max(0, (h - 1.72) / .75), w = hw * sqrt(max(0, 1 - t * t)) - .004; return [xm + sx * w, h, -4.4 + (lerp(u0, u1, u) - .5) * .48 * (sx < 0 ? 1 : -1)]; }, 14, 24, m, [xm, 1.2, -4.4], (u, v) => [u * 1.5, v * 1.5]); } }
+      carved.push({ size: [(u1 - u0) * .48, (v1 - v0) * .74], mid: [(.5 - u0) / (u1 - u0), (v1 - .5) / (v1 - v0)], mesh: patch((u, v) => { const h = .98 + .74 * (1 - lerp(v1, v0, v)), t = max(0, (h - 1.72) / .75), w = hw * sqrt(max(0, 1 - t * t)) - .004; return [xm + sx * w, h, -4.4 + (lerp(u0, u1, u) - .5) * .48 * (sx < 0 ? 1 : -1)]; }, 14, 24, m, [xm, 1.2, -4.4], (u, v) => [u * 1.5, v * 1.5]) }); } }
   for (const h of [1.18, 1.3]) { plane(D.x1 + .13, h, DW, .13, .085, white, [0, 1], .012); plane(D.x1 + .13, h, DW, .07, .05, M2(0xd8d5cc), [0, 1], .018); }
   box(wx(-1.12) - .008, 1.42, -1.12, .02, .44, .25, steelD); plane(wx(-1.12) - .02, 1.64, -1.12, .25, .44, M2(0xffffff, { map: tex('text.jpg'), alb: 0xb5b2ab }), [-1, 0], .004, 4);
   // the framed story is a group of its own: on its side it has the shape of a video, so it turns and becomes the screen
@@ -405,11 +406,11 @@ export function buildStudio({ loadTex, onMirror = true }) {
   { const m = new THREE.MeshBasicMaterial({ color: 0x7d7264 }); m.userData.thin = 1; const o = add(new THREE.BoxGeometry(D.x1 - D.x0 + .06, .06, .05), m, V((D.x0 + D.x1) / 2, -.032, -4.96)); o.userData.thin = 1; } // door sill
   // pieces to look at closely, with a caption
   const arts = [
-    { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05] },
-    { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05] },
+    { id: 'wall', title: 'Wailing Wall', by: 'by Baruch Hadaya', at: [D.x0 - .02, 1.35, -4.4], n: [1, 0], w: .48, hh: .74, from: [.3, -4.05], ...carved[0] },
+    { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], ...carved[1] },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
     { id: 'book', title: "Hadaya's Book", by: 'Quotes in Hebrew and English, and two games', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
-  return { root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
+  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }
