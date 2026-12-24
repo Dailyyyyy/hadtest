@@ -93,7 +93,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const outArch = u => { const x = lerp(D.x0 - .04, D.x1 + .04, u), c = (D.x0 + D.x1) / 2, w = (D.x1 - D.x0) / 2 + .04; return 1.72 + .78 * sqrt(max(0, 1 - ((x - c) / w) ** 2)); };
   const cosU = t => .5 - .5 * cos(PI * t);
   const FR = { x0: -3, x1: 2.2, h0: -.04, h1: 3.8 }, front = M2(0xffffff, { map: tex('front.jpg'), alb: 0xb7a78e }), fuv = (u, v, p) => [(p[0] - FR.x0) / (FR.x1 - FR.x0) * 1.5, (p[1] - FR.h0) / (FR.h1 - FR.h0) * 1.5]; // the real street front
-  wall([-9, -5.3], [FR.x0, -5.3], -.04, 5.6, stone, [-3, 2, -7]); wall([FR.x1, -5.3], [9, -5.3], -.04, 5.6, stone, [3, 2, -7]); wall([FR.x0, -5.3], [FR.x1, -5.3], FR.h1, 5.6, stone, [0, 2, -7], { solid: false });
+  wall([-9, -5.3], [FR.x0, -5.3], -.04, 5.6, stone, [-3, 2, -7]); const nEast = root.children.length; wall([FR.x1, -5.3], [9, -5.3], -.04, 5.6, stone, [3, 2, -7]); const east = root.children.slice(nEast); wall([FR.x0, -5.3], [FR.x1, -5.3], FR.h1, 5.6, stone, [0, 2, -7], { solid: false });
   for (const [a, b] of [[FR.x0, D.x0 - .04], [D.x1 + .04, FR.x1]]) { patch((u, v) => [lerp(a, b, u), lerp(FR.h0, FR.h1, v), -5.3], seg(b - a), 43, front, [0, 2, -7], fuv); solids.push([a, -5.3, b, -5.3]); }
   patch((u, v) => { const l = outArch(u); return [lerp(D.x0 - .04, D.x1 + .04, u), lerp(l, FR.h1, v), -5.3]; }, 40, 20, front, [0, 2, -7], fuv, cosU);
   // across the street: the arched recess with the bench and the barred windows, from the photos
@@ -103,10 +103,11 @@ export function buildStudio({ loadTex, onMirror = true }) {
   wall([-9, -8.1], [OP.x1, -8.1], -.04, 6, stoneB, [0, 2, -7], { solid: false }); wall([OP.x0, -8.1], [9, -8.1], -.04, 6, stoneB, [0, 2, -7], { solid: false }); wall([OP.x1, -8.1], [OP.x0, -8.1], OP.h1, 6, stoneB, [0, 2, -7], { solid: false });
   solids.push([-9, -8.1, 9, -8.1], [-6.4, -8.1, -6.4, -5.3], [6.4, -8.1, 6.4, -5.3]);
   box(-2.1, 0, -8.04, .2, 5.6, .13, M2(0x2c2a2b), { s: .3 }); rod(V(-1.86, 3.1, -8.05), V(-1.86, 5.6, -8.05), .02, black);
+  const ends = [];
   // the street running on both ways, and the upper floors. Shown as photographed, outside the light bake
   { const thin = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, ...o }); m.userData.thin = 1; return m; };
-    for (const [x, f, ry] of [[9, 'endE.jpg', -PI / 2], [-9, 'endW.jpg', PI / 2]]) { const o = add(new THREE.PlaneGeometry(2.9, 9.3), thin({ map: tex(f) }), V(x, 4.35, -6.7)); o.rotation.y = ry; }
-    const up = stT.clone(); up.repeat.set(7, 1.35); up.needsUpdate = true; for (const [d, h0, c] of [[-5.3, 5.6, 0xd2c4ac], [-8.1, 6, 0xb5a792]]) { const o = add(new THREE.PlaneGeometry(18, 9 - h0), thin({ map: up, color: c }), V(0, (9 + h0) / 2, d)); }
+    for (const [x, f, ry] of [[9, 'endE.jpg', -PI / 2], [-9, 'endW.jpg', PI / 2]]) { const o = add(new THREE.PlaneGeometry(2.9, 9.3), thin({ map: tex(f) }), V(x, 4.35, -6.7)); o.rotation.y = ry; ends.push(o); }
+    const up = stT.clone(); up.repeat.set(7, 1.35); up.needsUpdate = true; for (const [d, h0, c] of [[-5.3, 5.6, 0xd2c4ac], [-8.1, 6, 0xb5a792]]) { const o = add(new THREE.PlaneGeometry(18, 9 - h0), thin({ map: up, color: c }), V(0, (9 + h0) / 2, d)); ends.push(o); }
   }
   const revealArch = (x0, x1, d0, d1, m, top, spring, inset = 0) => { // soffit + jambs of an arched reveal
     const c = (x0 + x1) / 2, w = (x1 - x0) / 2; patch((u, v) => { const t = u * 3.2 - .1, a = PI * min(1, max(0, (u - .28) / .44)); const x = c - w * cos(a), h = u < .28 ? spring * u / .28 : u > .72 ? spring * (1 - u) / .28 : spring + (top - spring) * sin(a); return [x, h, lerp(d0, d1, v)]; }, 64, seg(d1 - d0), m, [c, 1.2, (d0 + d1) / 2], (u, v) => [v * (d1 - d0), u * 6]); };
@@ -228,22 +229,47 @@ export function buildStudio({ loadTex, onMirror = true }) {
   framed(4.11, 1.99, .86, .51, 'painting.jpg', black, .012); framed(4.1, 1.27, .45, .57, 'draw.jpg', woodD, .008); framed(3.64, 1.35, .27, .37, 'photo.jpg', M2(0x8a7142), .006);
   { const m = new THREE.MeshBasicMaterial({ color: 0x2b1f1a, map: tex('zoola.png'), transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.userData.thin = 1;
     const c = [2.94, 1.0], th = .2, T = .17; patch((u, v) => { const d = lerp(3.17, 2.7, u); return [WX - .004, zFront(d) + .004 + v * T, d + (v - .5) * -.05]; }, 16, 2, m, S3, (u, v) => [u * 1.5, v * 1.5]); }
-  { // the Cardo outside the window: paving, columns, steel posts, the mural. Not part of the light bake
-    const O = (c, map) => { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, ...(map ? { map } : {}) }); m.userData.thin = 1; return m; }, G = -2.3;
-    const quad = (a, b, c, d, m, s = 1, t = 1) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, c, d].map(p => V(...p))); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, s, 0, s, t, 0, t], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return add(g, m); };
-    const st2 = tex('stone.jpg', 1), st3 = O(0xf6e6cc, st2), st4 = O(0xe9cf9c, st2);
-    quad([2.9, G, -2.8], [36, G, -2.8], [36, G, 13], [2.9, G, 13], O(0xfdf3e4, paverT), 8, 4);
-    quad([3, G, -2.8], [36, G, -2.8], [36, 1.7, -2.8], [3, 1.7, -2.8], st4, 13, 1.6); quad([3, 1.7, -4.4], [36, 1.7, -4.4], [36, 9, -4.4], [3, 9, -4.4], st3, 13, 3); quad([3, 1.7, -4.4], [36, 1.7, -4.4], [36, 1.7, -2.8], [3, 1.7, -2.8], O(0xcfc3ae));
-    quad([35.4, G, 13], [35.4, G, -4.4], [35.4, 9, -4.4], [35.4, 9, 13], st4, 7, 4.4); quad([2.9, G, 13], [36, G, 13], [36, 6, 13], [2.9, 6, 13], O(0xb9ab93, st2), 13, 3.2);
-    quad([35.2, -1.35, 12.1], [35.2, -1.35, 5.5], [35.2, 2.95, 5.5], [35.2, 2.95, 12.1], O(0xffffff, tex('mural.jpg')));
-    quad([7, 3.9, 2.9], [36, 3.9, 2.9], [36, 3.9, 13], [7, 3.9, 13], O(0x857a6b)); quad([7, 3.5, 2.9], [36, 3.5, 2.9], [36, 4.4, 2.9], [7, 4.4, 2.9], O(0x9b968d));
+  // the Cardo outside the window, and HaYehudim street running on above it: placed and textured from the owner's photos. Not part of the light bake
+  const east2 = new THREE.Group(); root.add(east2); ends.push(east2); east2.settle = () => { for (const o of east) east2.add(o); }; // once lit, the wall right of the front door can be put aside too
+  const cardo = new THREE.Group(); root.add(cardo); cardo.name = 'cardo';
+  { const first = root.children.length, O = (c, map) => { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, ...(map ? { map } : {}) }); m.userData.thin = 1; return m; }, P = f => { const m = O(0xffffff, tex(f)); m.toneMapped = false; return m; }, G = -2.3, T = -.1, WD = -2.8;
+    // a, b, c, d: bottom left, bottom right, top right, top left. r: the part of the picture it shows, left, bottom, right, top
+    const quad = (a, b, c, d, m, r = [0, 0, 1, 1]) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, c, d].map(p => V(...p))); g.setAttribute('uv', new THREE.Float32BufferAttribute([r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return add(g, m); };
+    const st2 = tex('stone.jpg', 1), st3 = O(0xf6e6cc, st2), st4 = O(0xe9cf9c, st2), dark = O(0x2a2725), iron = O(0x34363a);
+    // paving: slabs, and near the shop the old cobbles with a lit kerb along the mosaics
+    quad([2.9, G, WD], [36, G, WD], [36, G, 13], [2.9, G, 13], O(0xfdf3e4, paverT), [0, 0, 8, 4]);
+    const gT = P('cardo-g.jpg'), GK = 1 - 84 / 576; for (const [x0, x1, u0, u1] of [[15.8, 7.3, 0, 1], [7.3, 2.9, 1, .48]]) quad([x0, G + .012, -2.2], [x1, G + .012, -2.2], [x1, G + .012, WD], [x0, G + .012, WD], gT, [u0, GK + .004, u1, 1]);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const x1 = 14.2 - i * 5.65, d0 = -2.2 + j * 2.32; quad([x1, G + .01, d0 + 2.32], [x1 - 5.65, G + .01, d0 + 2.32], [x1 - 5.65, G + .01, d0], [x1, G + .01, d0], gT, [0, .003, 1, GK - .004]); }
+    // the four mosaics under the street, each between two pillars
+    const mos = P('cardo-m.jpg'), pil = P('cardo-p.jpg'), bay = (x0, x1, k, m = mos) => quad([x0, G, WD], [x1, G, WD], [x1, T, WD], [x0, T, WD], m, [.004, 1 - (k + .995) / 4, .996, 1 - (k + .008) / 4]);
+    bay(6.03, 3.0, 0); bay(9.3, 6.45, 1); bay(12.68, 9.7, 2); bay(16.3, 13.1, 3); bay(19.6, 16.8, 1); bay(22.9, 20.1, 2); quad([23.4, G, WD], [36, G, WD], [36, T, WD], [23.4, T, WD], st4, [0, 0, 5, 1]);
+    const PF = -2.6, top = 3.2; for (const [x0, x1] of [[5.99, 6.45], [9.27, 9.7], [12.66, 13.1], [16.3, 16.8], [19.6, 20.1], [22.9, 23.4]]) { quad([x1, G, PF], [x0, G, PF], [x0, top, PF], [x1, top, PF], pil, [.002, 0, .664, 1]); for (const x of [x0, x1]) quad([x, G, PF], [x, G, PF - .4], [x, top, PF - .4], [x, top, PF], pil, [.672, 0, .998, 1]); }
+    // the railing, with its row of pointed arches
+    for (const [x0, x1] of [[3, 5.99], [6.45, 9.27], [9.7, 12.66], [13.1, 16.3], [16.8, 19.6], [20.1, 22.9]]) { const d = WD - .06, n = Math.round((x1 - x0) / .135), s = (x1 - x0) / n; for (const [h, r] of [[.82, .022], [.69, .011], [.02, .011]]) rod(V(x0, h, d), V(x1, h, d), r, iron); for (const x of [x0 + .08, (x0 + x1) / 2, x1 - .08]) rod(V(x, T, d), V(x, .82, d), .024, iron);
+      for (let i = 1; i < n; i++) rod(V(x0 + i * s, 0, d), V(x0 + i * s, i % 3 ? .69 : .74, d), .007, iron); for (let i = 1; i + 2 < n; i += 3) { const a = x0 + i * s, b = a + 2 * s, m = (a + b) / 2; rod(V(a, .56, d), V(m, .76, d), .007, iron); rod(V(b, .56, d), V(m, .76, d), .007, iron); } }
+    // HaYehudim street above: its paving and the buildings across it
+    const up2 = O(0xe8e2da, streetT); quad([2.3, -.05, WD], [36, -.05, WD], [36, -.05, -8.1], [2.3, -.05, -8.1], up2, [0, 0, 6, 1.9]);
+    quad([32, T, -8], [6, T, -8], [6, 5.4, -8], [32, 5.4, -8], P('cardo-f.jpg')); quad([6, T, -8], [2.3, T, -8], [2.3, 5.4, -8], [6, 5.4, -8], st3, [0, 0, 1.6, 2.2]); quad([36, T, -8], [32, T, -8], [32, 5.4, -8], [36, 5.4, -8], st3, [0, 0, 1.6, 2.2]);
+    // the end wall with the big painting and its lamps, the far side, the ceiling over the columns
+    quad([35, G, 13], [35, G, -8.1], [35, 5.4, -8.1], [35, 5.4, 13], st4, [0, 0, 8, 3]); quad([2.9, G, 13], [36, G, 13], [36, 5.4, 13], [2.9, 5.4, 13], O(0xb9ab93, st2), [0, 0, 13, 3]);
+    quad([34.8, G + .02, 7.67], [34.8, G + .02, 2.2], [34.8, 1.25, 2.2], [34.8, 1.25, 7.67], P('cardo-w.jpg'));
+    quad([7, 2.5, 1.7], [36, 2.5, 1.7], [36, 2.5, 13], [7, 2.5, 13], O(0x6d6459)); quad([7, 2.5, 1.7], [36, 2.5, 1.7], [36, 3.2, 1.7], [7, 3.2, 1.7], O(0x8f8b85)); quad([7, 2.5, 1.7], [7, 2.5, 13], [7, 3.2, 13], [7, 3.2, 1.7], O(0x9b968d));
+    for (const d of [3.0, 4.75, 6.5]) { box(33.2, 1.72, d, .3, .26, .6, dark, { s: 1 }); rod(V(33.2, 1.9, d), V(33.2, 2.5, d), .02, dark); }
+    // Roman columns on their kerb: tall ones near, broken ones further on
     const colT = O(0xffffff, canvas(256, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, w, 0); for (const [a, c] of [[0, '#8f8371'], [.25, '#d9cdb8'], [.5, '#e6dcc9'], [.75, '#a99c88'], [1, '#8f8371']]) q.addColorStop(a, c); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(90,74,54,${rr(.03, .14)})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, rr(1, 9), rr(1, 5), 0, 0, 7); g.fill(); } }));
-    for (const x of [13.2, 16.2, 19.2, 22.2, 25.2]) { const d = 9.7; cyl(.43, .47, 5, colT, V(x, G + 2.5, d), 22); cyl(.64, .44, .55, colT, V(x, G + 5.25, d), 22); cyl(.6, .6, .3, colT, V(x, G + .15, d), 22); }
-    const post = (x, d, w) => { for (const [a, b, c] of [[[x, d - w / 2], [x, d + w / 2], 0x37322f], [[x, d - w / 2], [x + w, d - w / 2], 0x231f1e], [[x, d + w / 2], [x + w, d + w / 2], 0x46403c]]) quad([a[0], G, a[1]], [b[0], G, b[1]], [b[0], 5, b[1]], [a[0], 5, a[1]], O(c)); };
-    post(5.5, 3.36, .36); post(5.1, 2.86, .4); post(11, 3.3, .36); post(17, 3.3, .36);
-    for (const d of [5.2, 5.75]) quad([4.1, G + .47, d - .24], [8, G + .47, d - .24], [8, G + .47, d + .24], [4.1, G + .47, d + .24], O(0x6f7276)); quad([4.1, G, 4.96], [4.1, G, 5.99], [4.1, G + .47, 5.99], [4.1, G + .47, 4.96], O(0x3c3b3a));
-    for (const d of [7.2, 8.8, 10.4]) box(33.8, 3.1, d, .3, .3, .55, O(0x1d1a18), { s: 1 });
-    for (let i = 0; i < 26; i++) rod(V(6 + i, 1.7, -2.82), V(6 + i, 2.7, -2.82), .03, O(0x2a2725)); rod(V(6, 2.7, -2.82), V(31, 2.7, -2.82), .035, O(0x2a2725));
+    quad([7.6, G + .16, 5.0], [34.8, G + .16, 5.0], [34.8, G + .16, 5.9], [7.6, G + .16, 5.9], O(0xcfc0a8)); quad([7.6, G, 5.0], [34.8, G, 5.0], [34.8, G + .16, 5.0], [7.6, G + .16, 5.0], O(0xa89a84)); quad([7.6, G, 5.0], [7.6, G, 5.9], [7.6, G + .16, 5.9], [7.6, G + .16, 5.0], O(0xb9ab94));
+    for (const [x, h] of [[8.6, 1.35], [11.35, 1.35], [14.1, 1.35], [16.9, 1.35], [19.6, -.58], [22.2, -.45], [25, -.7], [28.2, -.9]]) { const b = G + .16, L = h - b; cyl(.25, .28, L, colT, V(x, b + L / 2, 5.45), 22); cyl(.33, .36, .1, colT, V(x, b + .05, 5.45), 22); cyl(.29, .32, .1, colT, V(x, b + .15, 5.45), 22); if (h > 1) { cyl(.38, .27, .26, colT, V(x, h - .13, 5.45), 22); } }
+    quad([7, 1.35, 5.1], [18, 1.35, 5.1], [18, 2.5, 5.1], [7, 2.5, 5.1], O(0x857a6b)); quad([7, 1.35, 5.1], [18, 1.35, 5.1], [18, 1.35, 5.8], [7, 1.35, 5.8], O(0x5f574d)); quad([18, 1.35, 5.1], [18, 1.35, 5.8], [18, 2.5, 5.8], [18, 2.5, 5.1], O(0x857a6b)); quad([7, 1.35, 5.1], [7, 1.35, 5.8], [7, 2.5, 5.8], [7, 2.5, 5.1], O(0x857a6b));
+    // the row of steel posts
+    for (const [x, d, w] of [[5.1, 2.47, .38], [8.4, 2.2, .4], [11.3, 2.15, .4], [16.2, 2.0, .4], [20, 2.0, .4], [24, 2.0, .4], [28.8, 2.0, .4]]) { const t = x > 6 ? 2.5 : 5; for (const [a, b, c] of [[[x, d - w / 2], [x, d + w / 2], 0x37322f], [[x, d - w / 2], [x + w, d - w / 2], 0x231f1e], [[x, d + w / 2], [x + w, d + w / 2], 0x46403c]]) quad([a[0], G, a[1]], [b[0], G, b[1]], [b[0], t, b[1]], [a[0], t, a[1]], O(c)); }
+    for (const d of [5.2, 5.75]) quad([4.1, G + .47, d - .24], [6.9, G + .47, d - .24], [6.9, G + .47, d + .24], [4.1, G + .47, d + .24], O(0x6f7276)); quad([4.1, G, 4.96], [4.1, G, 5.99], [4.1, G + .47, 5.99], [4.1, G + .47, 4.96], O(0x3c3b3a));
+    // street names, one on each street
+    const sign = (he, en) => { const m = O(0xffffff, canvas(640, 400, (g, w, h) => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1f4f8f'; g.lineWidth = 16; g.strokeRect(16, 16, w - 32, h - 32); g.lineWidth = 4; g.strokeRect(34, 34, w - 68, h - 68); g.fillStyle = '#173a6b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.font = '700 112px "Open Sans",Arial'; g.fillText(he, w / 2, 142, w - 110); g.direction = 'ltr'; g.font = '700 68px "Open Sans",Arial'; g.fillText(en, w / 2, 272, w - 110); })); m.toneMapped = false; return m; };
+    const S1 = sign('\u05d4\u05e7\u05e8\u05d3\u05d5', 'The Cardo'), S2 = sign('\u05e8\u05d7\u05d5\u05d1 \u05d4\u05d9\u05d4\u05d5\u05d3\u05d9\u05dd', 'HaYehudim St.');
+    quad([9.67, .42, PF + .012], [9.3, .42, PF + .012], [9.3, .651, PF + .012], [9.67, .651, PF + .012], S1); quad([5.075, .62, 2.62], [5.075, .62, 2.32], [5.075, .808, 2.32], [5.075, .808, 2.62], S1);
+    quad([7.35, 1.95, -7.98], [6.25, 1.95, -7.98], [6.25, 2.64, -7.98], [7.35, 2.64, -7.98], S2);
+    for (const o of root.children.slice(first)) cardo.add(o);
+    quad([.98, 2.62, -5.33], [1.62, 2.62, -5.33], [1.62, 3.02, -5.33], [.98, 3.02, -5.33], S2); // by the front door, on HaYehudim street
   }
 
   // ---------- jewellery cases (textures are the real ones, straightened from the video) ----------
@@ -433,5 +459,5 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
     { id: 'book', title: "Hadaya's Book", by: '', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
-  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
+  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, cardo, ends, east: east2, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

@@ -84,7 +84,7 @@ function route(x, d) {
 const yawTo = (x, d, tx, td) => Math.atan2(tx - x, td - d);
 const at = (name, x, d, tx, th, td, note, eye = EYE) => ({ name, x, d, yaw: yawTo(x, d, tx, td), pitch: Math.atan2(th - eye, Math.hypot(tx - x, td - d)), note, eye });
 const places = [
-  at('Street', -2.5, -7.55, -.35, 2.15, -5.3, 'The stone front at 91, with the hanging sign'),
+  at('HaYehudim St.', -2.5, -7.55, -.35, 2.15, -5.3, 'HaYehudim Street, the way in: number 91, with the hanging sign'),
   at('Entrance', .1, -4.0, -.1, 1.45, 0, 'Lit cases on both sides, the seating room ahead'),
   at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
   at('Pendant wall', .55, .95, 1.86, 1.33, .95, 'Pendants, rings and earrings'),
@@ -93,7 +93,7 @@ const places = [
   at('Reading desk', .45, 1.75, 1.35, 1.0, -.1, 'Books and a chair by the pendant wall'),
   at('Seating', .95, 3.0, -.7, .95, 1.95, 'Two red armchairs and the glass table'),
   at('Zoola', .02, 3.42, 1.86, 1.27, 3.62, 'The Zoola, a cushioned nook with art above it'),
-  at('Zoola window', 1.62, 3.42, 2.76, .54, 3.5, 'Choose a red seat to sit down inside', .82),
+  at('Zoola window', 1.62, 3.42, 2.76, .54, 3.5, 'The Cardo, the street below Hadaya. Choose a red seat to sit down inside', .82),
   at('Stone niche', .55, .35, -1.4, 1.25, .05, 'Rough stone wall behind glass'),
   at('Mirror', .6, 3.3, .85, 1.2, 4.7, 'The mirror above the painted chest'),
   at('Workshop counter', -.45, 3.95, -3.6, 1.25, 4.0, 'Look over the counter at the goldsmiths\u2019 benches'),
@@ -390,7 +390,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach);
 }
 let last = 0;
 function frame(t) {
@@ -400,7 +400,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 const [bytes] = await Promise.all([light, texReady]);
-applyLight(S.root, bytes); S.books.settle(); mergeStatic(S.root, [S.door.group, S.story]); buildGrid(); mark(places[0]);
+applyLight(S.root, bytes); S.books.settle(); S.east.settle(); mergeStatic(S.root, [S.door.group, S.story, S.east]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
 window.studio = { sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
