@@ -90,8 +90,8 @@ const at = (name, x, d, tx, th, td, note, eye = EYE) => ({ name, x, d, yaw: yawT
 const places = [ // art: a click on the place opens it, like a click on the thing itself. zoom, stay: closer and longer in the guided tour
   at('HaYehudim St.', -2.5, -7.55, -.35, 2.15, -5.3, 'HaYehudim Street, the way in: number 91, with the hanging sign'),
   at('Entrance', .1, -4.0, -.1, 1.45, 0, 'Lit cases on both sides, the seating room ahead'),
-  at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
   { ...at('Gam Ze Yaavor', .55, -1.12, 1.4, 1.64, -1.12, 'Gam Ze Yaavor, this too shall pass: the story, framed on the wall', 1.62), art: 'story', zoom: 42, stay: 1 },
+  at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
   at('Pendant wall', .55, .95, 1.86, 1.33, .95, 'Pendants, rings and earrings'),
   { ...at('First showcase', .72, 1.46, 1.841, 1.26, 1.55, 'Rings, bracelets and necklaces'), kase: 'W1' },
   { ...at('Second showcase', .72, .8, 1.841, 1.3, .8, 'Hearts, drops, rings and the map of Israel'), kase: 'W2' },
