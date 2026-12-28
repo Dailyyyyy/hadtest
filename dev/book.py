@@ -1,6 +1,6 @@
 # Brings Hadaya's Book from the store's website into web/book, so that it opens inside the studio: python3 dev/book.py
 # Run it again when the book on the website changes. Each change below must still fit its place, or the script stops.
-import re, html, json, os, urllib.request
+import re, html, json, os, hashlib, urllib.request
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'book')
 def get(u):
     with urllib.request.urlopen(urllib.request.Request('https:' + u if u.startswith('//') else u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60) as r: return r.read()
@@ -16,9 +16,11 @@ files = json.loads(re.search(r'window\.readerAssets=(\{.*?\});</script>', d, re.
 kind = lambda b: '.jpg' if b[:2] == b'\xff\xd8' else '.webp' if b[8:12] == b'WEBP' else '.png' if b[1:4] == b'PNG' else None
 local = {}
 for name, url in files.items():
-    b = get(url); root, ext = os.path.splitext(name); new = root + (kind(b) or ext); put(new, b); local[name] = new; d = d.replace(url, new)
+    b = get(url); root, ext = os.path.splitext(name); new = root + ('-' + hashlib.sha256(b).hexdigest()[:8] if 'eight-ball' in root else '') + (kind(b) or ext); put(new, b); # browsers keep pictures for a week, so a new ball needs a new name
+    local[name] = new; d = d.replace(url, new)
 js_url = re.search(r'src="(//[^"]*reader\.js[^"]*)"', d)[1]; js = get(js_url).decode(); d = swap(d, js_url, 'reader.js')
-d = re.sub(r'window\.readerAssets=\{.*?\};', lambda m: 'window.readerAssets=' + json.dumps(local) + ';window.Shopify={theme:{role:"main",id:170810376389}};', d, flags=re.S)
+theme = set(re.findall(r"String\(theme\.id\) !== '(\d+)'", js)); assert len(theme) == 1, theme # the book asks for the shop's current theme
+d = re.sub(r'window\.readerAssets=\{.*?\};', lambda m: 'window.readerAssets=' + json.dumps(local) + ';window.Shopify={theme:{role:"main",id:' + theme.pop() + '}};', d, flags=re.S)
 d = swap(d, ' data-shop>', '>') if ' data-shop>' in d else d
 d = swap(d, '</head>', '<style>#download{display:none}.episode-player video{width:100%;height:100%;display:block;background:#000}.card-tip{text-align:center;color:var(--muted)}</style>\n</head>')
 assert not re.search(r'(src|href)="//|url\("?//', d), 'a file is still on the website'
