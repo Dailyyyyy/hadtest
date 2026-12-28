@@ -27,7 +27,7 @@ const cam = new THREE.PerspectiveCamera(65, 1, .04, 60); cam.rotation.order = 'Y
 const hand = createHand({ renderer, cam, still }), ball = hand.ball;
 const draw = () => { renderer.render(scene, cam); hand.render(); };
 const S = buildStudio({ loadTex: u => loader.load(u) });
-scene.add(S.root);
+scene.add(S.root); ball.put(scene, S.eight, V);
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
 
 // ---------- state ----------
@@ -172,6 +172,7 @@ function pick(e) {
     const n = new THREE.Vector3(a.n[0], 0, -a.n[1]), p = V(...a.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt) continue;
     const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < a.hh / 2 && Math.hypot(h.x, h.z) < a.w / 2 && sees(o, p, t)) { best = { photo: a }; bt = t; }
   }
+  if (!seat && !ball.on) { const p = V(...S.eight.at), t = p.clone().sub(o).dot(d), r = S.eight.s / 2 + Math.min(.05, t * .012); if (t > 0 && t < bt && t < 5 && ray.ray.distanceSqToPoint(p) < r * r && sees(o, p, t)) { best = { eight: 1 }; bt = t; } }
   { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
   { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
   if (!best || best.nook) { const s = seatHit(); if (s) return s; }
@@ -201,23 +202,24 @@ const badges = S.arts.map(a => {
 // two more, that take the visitor somewhere: through the front door, and into the window seat
 const NOOK = { at: [1.84, .72, 3.62], w: 1.5 }, sit = () => go(places.find(p => p.name === 'Zoola window'));
 const chair = '<path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M4 11h2v4h12v-4h2v7H4zM6 18v2M18 18v2"/>';
-const ways = [...S.seats.map(s => ['seat-' + s.id, `Sit on the ${s.id} seat`, () => sitDown(s), chair]), ['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
+const ways = [...S.seats.map(s => ['seat-' + s.id, `Sit on the ${s.id} seat`, () => sitDown(s), chair]), ['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['eight', 'Take the 8 Ball', () => grab(), '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.8" r="2"/><circle cx="12" cy="14.2" r="2.4"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'badge'; b.id = 'to-' + id; b.hidden = true; b.title = label; b.setAttribute('aria-label', label);
   b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
-  b.onclick = () => { if (touring) stopTour(); act(); canvasEl.focus({ preventScroll: true }); }; $('stage').insertBefore(b, $('cap')); return { id, b };
+  b.onclick = () => { if (touring) stopTour(); act(); if (id !== 'eight') canvasEl.focus({ preventScroll: true }); }; $('stage').insertBefore(b, $('cap')); return { id, b };
 });
+const OVER = [S.eight.at[0], S.eight.at[1] + .19, S.eight.at[2]];
 function showWays() {
   const free = !focus && !touring && !auto && !seat;
   for (const { id, b } of ways) {
-    const place = S.seats.find(s => id === 'seat-' + s.id), at = id === 'door' ? S.door.at : place ? place.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
-    if (free && (id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : place ? me.x >= 1.3 && l < 1.6 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
+    const place = S.seats.find(s => id === 'seat-' + s.id), at = id === 'eight' ? OVER : id === 'door' ? S.door.at : place ? place.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
+    if (free && (id === 'eight' ? !ball.away && l < 3.4 && sees(cam.position, V(...at), l) : id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : place ? me.x >= 1.3 && l < 1.6 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
 // Everything clickable has a light in it. The buttons beside an object light it up too
 const glow = createGlow({ scene, S, still }); let hot = null, over = null;
 const lights = (b, of) => { for (const t of ['pointerenter', 'focus']) b.addEventListener(t, e => { if (e.pointerType !== 'touch') over = of(); }); for (const t of ['pointerleave', 'blur', 'click']) b.addEventListener(t, () => { over = null; }); };
-badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' ? 'door' : S.seats.find(s => id === 'seat-' + s.id) || 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
+badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' || id === 'eight' ? id : S.seats.find(s => id === 'seat-' + s.id) || 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
 let tagged = null;
 // ---------- sitting in the Zoola: under the arch and onto a seat, with the studio on one side and the window on the other ----------
 let seat = null; // { s: the seat, or null while getting up, t: 0 to 1 on the way, from, to, look: where the eyes turn, view }
@@ -248,7 +250,7 @@ $('sitview').onclick = () => { if (!seat?.s) return; sitView = sitView === 'stud
 // back out into the studio, stepping backwards, with the Zoola still in view
 $('situp').onclick = () => { stopTour(); go({ ...places.find(p => p.name === 'Zoola'), back: 1 }); canvasEl.focus({ preventScroll: true }); };
 // what a click cannot reach from where the visitor is
-const outOfReach = t => S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
+const outOfReach = t => t === 'eight' ? ball.away : S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
 function viewArt(a) {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
@@ -272,10 +274,13 @@ function storyButtons() {
 }
 // Hadaya's Book: it comes out of the rack and opens over the studio
 const BOOK = { app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
+const ballBar = () => { $('eight').hidden = false; $('ballshake').textContent = 'Shake the ball'; $('ballsaid').textContent = ''; $('ballshake').focus({ preventScroll: true }); };
+// taken from the chest beside the books: it comes up right where the visitor stands
+function grab() { if (touring) stopTour(); auto = null; keys.clear(); closeArt(); shop.close(); cam.updateMatrixWorld(); hot = over = null; ball.show(); book.load(); ballBar(); say('Shake the 8 Ball for a quote from Hadaya\u2019s Book'); }
 let rising = false; // the 8 Ball was chosen in the book: the book goes home first, then the visitor steps back into the room with the ball
 const book = createBook({ still, hand, onQuote: q => ball.give(q),
   onBall: () => { const b = $('book'); rising = true; ball.show([b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2]); book.close(); },
-  onClose: () => { mouse = null; if (rising) { rising = false; $('eight').hidden = false; $('ballshake').textContent = 'Shake the ball'; $('ballsaid').textContent = ''; $('ballshake').focus({ preventScroll: true }); return go({ ...at('', .62, 3.0, .25, 1.45, -1.5, 'Shake the 8 Ball for a quote from Hadaya\u2019s Book'), ball: 1, back: 1 }); } if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
+  onClose: () => { mouse = null; if (rising) { rising = false; ballBar(); return go({ ...at('', .62, 3.0, .25, 1.45, -1.5, 'Shake the 8 Ball for a quote from Hadaya\u2019s Book'), ball: 1, back: 1 }); } if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
 ball.floor = () => $('eight').hidden ? 90 : $('eight').offsetHeight + 28; ball.draw = () => { $('ballshake').setAttribute('aria-disabled', 'true'); $('ballsaid').textContent = ''; $('note').classList.remove('on'); book.draw(); };
 const rested = () => { $('ballshake').removeAttribute('aria-disabled'); $('ballshake').textContent = 'Shake again'; };
 ball.onQuote = q => { rested(); $('ballsaid').textContent = [q.he, q.en, ...q.source].filter(Boolean).join('. '); $('note').classList.remove('on'); }; ball.onEmpty = () => { rested(); say('No quote came out. Shake it once more.'); };
@@ -343,12 +348,13 @@ function hover() {
   { const b = !!mouse && ball.hit(mouse); ball.hot(b); if (b) { spot = hot = null; canvasEl.style.cursor = 'pointer'; return; } }
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
   const near = focus?.kase; // close to an object, only what a click would open lights up
-  hot = !h ? null : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
+  hot = !h ? null : h.eight ? 'eight' : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
   if (near && !focus.art) shop.hot(h && h.kase === near ? shop.hit(...h.uv, near.hh / near.w) : null);
   canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
+  if (h.eight) return grab();
   if (h.door) return throughDoor();
   if (h.nook) return sit();
   if (h.seat) return sitDown(h.seat);
@@ -404,7 +410,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach); hand.update(dt);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on, outOfReach); hand.update(dt);
 }
 let last = 0;
 function frame(t) {

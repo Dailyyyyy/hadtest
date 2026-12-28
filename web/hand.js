@@ -54,6 +54,18 @@ export function createHand({ renderer, cam, still }) {
     const st = canvas(128, 128, g => { g.translate(64, 64); const r = g.createRadialGradient(0, 0, 0, 0, 0, 60); r.addColorStop(0, '#fff'); r.addColorStop(.2, '#ffd0b0'); r.addColorStop(.5, '#e8502e'); r.addColorStop(1, '#b8301c'); g.fillStyle = r; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * PI / 2; g[i ? 'lineTo' : 'moveTo'](60 * cos(a), 60 * sin(a)); g.quadraticCurveTo(0, 0, 60 * cos(a + PI / 2), 60 * sin(a + PI / 2)); } g.fill(); });
     for (const [x, y, s] of [[.42, .53, .2], [-.46, -.5, .18]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); o.position.set(x, y, .12); ballG.add(o); stars.push(o); }
   }
+  // the same ball at rest in the room. at: its middle, s: its size in metres
+  let rest = null;
+  function put(world, { at, s }, V) {
+    make(); const o = new THREE.Group(), env = scene.environment, own = m => { const c = m.clone(); c.envMap = env; return c; }; rest = { o, s };
+    ballG.children.slice(0, 2).forEach((m, i) => { const c = m.clone(); if (i) c.material = own(c.material); else c.children[0].material = own(c.children[0].material); o.add(c); });
+    o.children[0].rotation.set(-.42, -.12, 0); // the 8 looks up at whoever stands there
+    const cup = new THREE.Mesh(new THREE.TorusGeometry(.2, .035, 12, 48), o.children[1].material); cup.rotation.x = PI / 2; cup.position.y = -.488; o.add(cup);
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvas(128, 128, g => { const r = g.createRadialGradient(64, 64, 6, 64, 64, 62); r.addColorStop(0, 'rgba(30,14,8,.75)'); r.addColorStop(.45, 'rgba(30,14,8,.34)'); r.addColorStop(1, 'rgba(30,14,8,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }) })); shade.rotation.x = -PI / 2; shade.position.y = -.522; o.add(shade);
+    o.position.copy(V(...at)); o.scale.setScalar(s); world.add(o, ...scene.children.filter(l => l.isLight).map(l => l.clone()));
+  }
+  // where that one is seen from here, for the ball in front of the eyes; nothing when it is out of view
+  function home() { if (!rest) return null; const p = rest.o.position.clone().project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return null; const [vw, vh] = view(D, eye), z = -rest.o.position.clone().applyMatrix4(cam.matrixWorldInverse).z; return { p: v3(p.x * vw / 2, p.y * vh / 2, -D), s: rest.s / (2 * z * tan(cam.fov * PI / 360)) * vh }; }
   // the strip of paper that comes out of it
   const NX = 32, sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, NX, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); slip.add(sheet); let shape = 1;
   let fonts = null; const loadFonts = () => fonts ||= Promise.all([['Quote He', 'hebrew'], ['Quote En', 'italic'], ['Quote By', 'serif']].map(([n, f]) => { const a = new FontFace(n, `url(book/fonts/${f}.woff2)`); document.fonts.add(a); return a.load().catch(() => {}); }));
@@ -70,7 +82,7 @@ export function createHand({ renderer, cam, still }) {
   }
   function curl(a) { const p = sheet.geometry.attributes.position; for (let j = 0; j < 2; j++) for (let i = 0; i <= NX; i++) { const t = i / NX - .5, q = a * t, r = 1 / max(a, .01); p.setXYZ(j * (NX + 1) + i, a < .01 ? t : sin(q) * r, .5 - j, a < .01 ? 0 : (1 - cos(q)) * r); } p.needsUpdate = true; }
 
-  let on = 0, show = 0, shake = -1, out = 0, quote = null, next = null, t = 0, lit = 0, pull = v3(0, 0, 0), lag = [0, 0], was = null, spin = 0, place = [0, 0, .3], from = null, hush = null, lost = 0;
+  let on = 0, show = 0, shake = -1, out = 0, quote = null, next = null, t = 0, lit = 0, pull = v3(0, 0, 0), lag = [0, 0], was = null, spin = 0, place = [0, 0, .3], from = null, lift = null, lost = 0;
   const D = 3, room = () => { const [vw, vh] = view(D, eye), k = vh / canvasEl.clientHeight, low = ball.floor() * k; return { vw, vh, k, low, h: vh - low - 24 * k }; }; // the free part of the view, above the buttons
   function layout(o = quote ? ease(out) : 0) { // where the ball and the paper hang: side by side, or one above the other
     const { vw, vh, k, low, h } = room(), mid = vh / 2 - 24 * k - h / 2, wide = vw > h * 1.15;
@@ -79,10 +91,11 @@ export function createHand({ renderer, cam, still }) {
   }
   const ball = {
     floor: () => 90, onQuote: null, onEmpty: null, draw: null,
-    // at: the pixel it rises from, such as the page of the book
-    show(at) { make(); loadFonts(); on = 1; ballG.visible = true; quote = next = null; out = 0; slip.visible = false; shake = -1; was = null; pull.set(0, 0, 0); if (still) show = 1; else if (show < .01) { from = at ? inView(at[0], at[1], D, eye) : v3(0, -.5, -D); show = 0; } },
-    hide() { on = 0; next = null; shake = -1; if (still) { show = 0; ballG.visible = slip.visible = false; } },
-    get on() { return !!on; }, get quote() { return quote; }, get busy() { return shake >= 0; },
+    put,
+    // at: the pixel it rises from, such as the page of the book; without one it is taken from its place in the room
+    show(at) { make(); lift = at ? null : home(); if (rest) rest.o.visible = false; loadFonts(); on = 1; ballG.visible = true; quote = next = null; out = 0; slip.visible = false; shake = -1; was = null; pull.set(0, 0, 0); if (still) show = 1; else if (show < .01) { from = at ? inView(at[0], at[1], D, eye) : lift ? lift.p : v3(0, -.5, -D); show = 0; } },
+    hide() { on = 0; next = null; shake = -1; if (still) { show = 0; ballG.visible = slip.visible = false; if (rest) rest.o.visible = true; } },
+    get on() { return !!on; }, get away() { return !!rest && !rest.o.visible; }, get quote() { return quote; }, get busy() { return shake >= 0; },
     shake() { if (!on || shake >= 0) return; shake = 0; lost = 0; next = null; ball.draw(); },
     give(q) { if (shake >= 0) loadFonts().then(() => { next = q; }); },
     // is the pointer on the ball?
@@ -91,14 +104,14 @@ export function createHand({ renderer, cam, still }) {
     pull(dx, dy) { const { k } = room(); pull.x += dx * k; pull.y -= dy * k; pull.clampLength(0, .35 * layout().s); },
   };
   function moveBall(dt) {
-    if (!ballG.visible) return; t += dt; show = min(1, max(0, show + (on ? dt / .9 : -dt / .4))); if (!on && show === 0) { ballG.visible = slip.visible = false; return; }
+    if (!ballG.visible) return; t += dt; show = min(1, max(0, show + (on ? dt / .9 : -dt / (home() ? .75 : .4)))); if (!on && show === 0) { ballG.visible = slip.visible = false; if (rest) rest.o.visible = true; return; }
     const yaw = cam.rotation.y, pit = cam.rotation.x; if (was && !still) { let a = yaw - was[0]; if (a > PI) a -= 2 * PI; if (a < -PI) a += 2 * PI; lag[0] = max(-.1, min(.1, lag[0] + a * .35)); lag[1] = max(-.1, min(.1, lag[1] - (pit - was[1]) * .35)); } was = [yaw, pit]; const f = exp(-dt * 5); lag[0] *= f; lag[1] *= f; pull.multiplyScalar(exp(-dt * (still ? 90 : 7)));
     let jx = 0, jy = 0, jr = 0;
-    if (shake >= 0) { shake += dt; if (out > 0) { out = max(0, out - dt / .3); } if (!still) { const a = sin(PI * min(1, shake / 1.1)); jx = a * .11 * sin(shake * 34); jy = a * .06 * sin(shake * 27 + 1); jr = a * .35 * sin(shake * 31); spin = 2 * PI * ease(shake, .1, 1.15); }
-      if (shake > (still ? .05 : 1.15)) { if (next) { quote = next; next = null; shake = -1; out = still ? 1 : 0; spin = 0; write(quote, layout(1)); ball.onQuote?.(quote); } else if ((lost += dt) > 3) { shake = -1; spin = 0; quote = null; ball.onEmpty?.(); } } }
-    else if (quote) out = min(1, out + dt / 1.1);
-    const l = layout(), e = ease(show), hov = still ? 0 : .012 * sin(t * 1.5), k = l.s * (on ? mix(.12, 1, e) : e), x = l.x + (jx + lag[0]) * l.s * 1.2 + pull.x, y = l.y + (jy + lag[1] + hov) * l.s + pull.y;
-    const p = v3(x, y, -D); if (on && from && e < 1) p.lerpVectors(from, p, e); if (!on) p.y -= (1 - e) * .3;
+    if (shake >= 0) { shake += dt; if (out > 0) { out = max(0, out - dt / .3); } if (!still) { const a = max(sin(PI * min(1, shake / 1.1)), next || shake < .6 ? 0 : .3); jx = a * .11 * sin(shake * 34); jy = a * .06 * sin(shake * 27 + 1); jr = a * .35 * sin(shake * 31); spin = 2 * PI * ease(shake, .1, 1.15); }
+      if (shake > (still ? .05 : 1.15)) { if (next) { quote = next; next = null; shake = -1; out = still ? 1 : 0; spin = 0; write(quote, layout(1)); ball.onQuote?.(quote); } else if ((lost += dt) > 12) { shake = -1; spin = 0; quote = null; ball.onEmpty?.(); } } }
+    else if (quote) out = on ? min(1, out + dt / 1.1) : max(0, out - dt / .3);
+    const l = layout(), e = ease(show), hov = still ? 0 : .012 * sin(t * 1.5), back = on ? lift : home(), k = back ? mix(back.s, l.s, e) : l.s * (on ? mix(.12, 1, e) : e), x = l.x + (jx + lag[0]) * l.s * 1.2 + pull.x, y = l.y + (jy + lag[1] + hov) * l.s + pull.y;
+    const p = v3(x, y, -D); if (on && from && e < 1) p.lerpVectors(from, p, e); if (!on) back ? p.lerpVectors(back.p, p, e) : p.y -= (1 - e) * .3;
     ballG.position.copy(p); ballG.scale.setScalar(max(.001, k)); body.rotation.set(jr * .5 + (still ? 0 : .04 * sin(t * .9)), spin + (still ? 0 : .07 * sin(t * .7)) + pull.x / l.s, jr);
     sphere.material.emissiveIntensity += ((lit ? .14 : 0) - sphere.material.emissiveIntensity) * (1 - exp(-dt * 8)); for (const [i, o] of stars.entries()) o.scale.setScalar(still ? 1 : .85 + .25 * sin(t * 2 + i * 2.4));
     slip.visible = !!quote && out > 0 && show > .3;

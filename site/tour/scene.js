@@ -383,6 +383,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const ch = { x: .7, d: bx(.72) - .24 };
   box(ch.x, .06, ch.d, .78, .4, .4, M2(0xd9cdb2), { solid: 1 }); box(ch.x, 0, ch.d, .74, .07, .37, cabE); plane(ch.x, .27, ch.d - .2, .78, .38, M2(0xffffff, { map: tex('chestf.jpg'), alb: 0xcfc2a5 }), [0, -1], .004, 6);
   { box(ch.x, .46, ch.d - .01, .82, .025, .44, M2(0xd9cdb2)); const o = add(new THREE.PlaneGeometry(.82, .44, 7, 4), M2(0xffffff, { map: tex('chestt.jpg'), alb: 0xd8ceb6 }), V(ch.x, .487, ch.d - .01)); o.rotation.x = -PI / 2; }
+  const eight = { at: [.97, .5675, ch.d - .03], n: [0, -1], s: .15 }; // the 8 Ball lies on the chest, beside the books; hand.js makes it
   // wrought iron rack with Hadaya's Book: the black one, Names, and the red one, Quotes, which change places
   let books = null;
   { const x = 1.42, d = bx(1.42) - .12, r = (a, b) => rod(V(x + a[0], a[1], d + a[2]), V(x + b[0], b[1], d + b[2]), .007, black); for (const z of [0, -.16]) { r([-.17, 0, z], [-.17, z ? .3 : .5, z]); r([.17, 0, z], [.17, z ? .3 : .5, z]); r([-.17, .06, z], [.17, .06, z]); r([-.17, z ? .27 : .46, z], [.17, z ? .27 : .46, z]); for (let i = -2; i < 3; i++) r([i * .06, .06, z], [i * .06, z ? .27 : .46, z]); } for (let i = 0; i < 9; i++) r([-.12 + i * .03, .46 + .07 * sin(i / 9 * PI), 0], [-.12 + (i + 1) * .03, .46 + .07 * sin((i + 1) / 9 * PI), 0]); for (let i = 0; i < 4; i++) box(x - .03 + i * .01, .07, d - .03 - i * .025, .24, .36, .016, i % 2 ? M2(0x2a2124) : M2(0x1d1719), { s: .2 });
@@ -459,5 +460,5 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
     { id: 'book', title: "Hadaya's Book", by: '', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
-  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, cardo, ends, east: east2, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
+  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, eight, cardo, ends, east: east2, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

@@ -41,6 +41,8 @@ export function createGlow({ scene, S, still }) {
 
   for (const s of S.seats) { s.body = light(s, 1, 1, { parts: s.parts }); scene.add(s.body); s.body.updateMatrixWorld(true); }
 
+  { const e = S.eight, ball = new THREE.Mesh(new THREE.SphereGeometry(e.s / 2, 40, 28)); ball.position.copy(V(...e.at)); scene.add(light('eight', 1, 1, { parts: [ball], k: .8 })); }
+
   let t = 0;
   return {
     list, BEAT,
