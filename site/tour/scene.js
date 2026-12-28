@@ -414,7 +414,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   for (const [x, w, hh] of [[-.49, .27, .17], [.36, .2, .09]]) { box(x, 2.36, bx(x) - .05, w + .03, hh + .03, .05, white); const m = new THREE.MeshBasicMaterial({ color: x < 0 ? 0xffffff : 0xfff3d2, toneMapped: false }); m.userData.thin = 1; plane(x, 2.375 + hh / 2, bx(x) - .076, w, hh, m, [0, -1], .001); }
   for (const [x, d] of [[-.2, 3.6], [.9, 3.3]]) { const o = add(new THREE.PlaneGeometry(.2, .13), glow(0xffeedb, 15), V(x, 2.72, d)); o.rotation.x = PI / 2; }
 
-  // ---------- sales counter, gate and the goldsmiths' workshop ----------
+  // ---------- sales counter, gate and the jewelers' workshop ----------
   const cx = CX - .22, c0 = 2.8, c1 = 3.86, gw = BK(CX);
   box(cx, 0, (c0 + c1) / 2, .44, 1.08, c1 - c0, cabY, { solid: 1 }); box(cx, 1.08, (c0 + c1) / 2, .48, .03, c1 - c0 + .04, cabY);
   box(CX + .01, .08, (c1 + gw) / 2 + .01, .03, .72, gw - c1 - .05, cabY, { solid: 1 }); rod(V(CX + .03, .1, c1 + .02), V(CX + .03, .78, c1 + .02), .012, steel);
