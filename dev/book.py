@@ -22,7 +22,7 @@ js_url = re.search(r'src="(//[^"]*reader\.js[^"]*)"', d)[1]; js = get(js_url).de
 theme = set(re.findall(r"String\(theme\.id\) !== '(\d+)'", js)); assert len(theme) == 1, theme # the book asks for the shop's current theme
 d = re.sub(r'window\.readerAssets=\{.*?\};', lambda m: 'window.readerAssets=' + json.dumps(local) + ';window.Shopify={theme:{role:"main",id:' + theme.pop() + '}};', d, flags=re.S)
 d = swap(d, ' data-shop>', '>') if ' data-shop>' in d else d
-d = swap(d, '</head>', '<style>#download{display:none}.episode-player video{width:100%;height:100%;display:block;background:#000}.card-tip{text-align:center;color:var(--muted)}</style>\n</head>')
+d = swap(d, '</head>', '<style>#download{display:none}.episode-player video{width:100%;height:100%;display:block;background:#000}.card-tip{text-align:center;color:var(--muted)}</style>\n<script>if(parent!==window){document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(`a[href="#ball"]`);if(!a)return;e.preventDefault();e.stopImmediatePropagation();parent.postMessage({book:"ball"},"*")},true);addEventListener("message",e=>{if(e.source===parent&&e.data&&e.data.book==="draw"&&window.bookDraw)parent.postMessage({book:"quote",...window.bookDraw()},"*")})}</script>\n</head>')
 assert not re.search(r'(src|href)="//|url\("?//', d), 'a file is still on the website'
 put('index.html', re.sub(r'\n{3,}', '\n\n', d).encode())
 
@@ -42,5 +42,7 @@ js = swap(js, '''Promise.resolve().then(()=>(lt(),rt)).then(({playEpisode:i})=>{
 # downloads and the share sheet are not available in the tour's frame
 js = swap(js, 't.innerHTML=`<img alt="', 't.innerHTML=`<p class="card-tip">Press and hold the picture, or right-click it, to save it.</p><img alt="')
 js = swap(js, '${L||navigator.share?', '${L?')
+# inside the studio the 8 Ball is a real one: the tour is told when it is chosen, and asks here for its quotes
+js = swap(js, 'window.bookShake=()=>', 'window.bookDraw=()=>{let e=et(q),t=Y(e)||[];q=[e.id,...q].slice(0,12);ne("history",q);return{he:e.he,en:e.en,source:[t[0]||"",t[1]||""]}};window.bookShake=()=>')
 put('reader.js', js.encode())
 print(len(files) + 2, 'files', sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs) // 1000, 'KB')

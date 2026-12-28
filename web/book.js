@@ -1,22 +1,21 @@
-// Hadaya's Book, open over the studio. The book itself is a page of its own in book/, made from the store's website by dev/book.py.
+// Hadaya's Book, read inside the studio: hand.js holds the book itself, and its pages are a page of their own in book/, made from the store's website by dev/book.py.
 const $ = id => document.getElementById(id);
-export function createBook({ still, onClose }) {
-  const box = $('book'), frame = $('bookframe'); let from = null, timer = 0, openedAt = 0;
-  // where the closed book is on the rack, as a transform of the open one
-  const rack = () => { if (!from) return 'scale(.2)'; const W = box.offsetWidth, H = box.offsetHeight; return `translate(${from[0] - box.offsetLeft}px,${from[1] - box.offsetTop}px) scale(${(from[2] - from[0]) / W},${(from[3] - from[1]) / H})`; };
-  const move = (a, b) => still ? null : box.animate([{ transform: a, borderRadius: '2px' }, { transform: b }], { duration: 620, easing: 'cubic-bezier(.3,.7,.2,1)' });
+export function createBook({ still, hand, onClose, onBall, onQuote }) {
+  const box = $('book'), frame = $('bookframe'), stage = $('stage'); let openedAt = 0, going = false;
+  const page = () => { const b = 8; return { x: box.offsetLeft - b, y: box.offsetTop - b, w: box.offsetWidth + 2 * b, h: box.offsetHeight + 2 * b }; }; // a rim of the cover shows around the pages
   frame.addEventListener('load', () => { if (!frame.getAttribute('src')) return; box.classList.add('ready');
     try { frame.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !frame.contentDocument.querySelector('dialog[open]')) close(); }); } catch {} }); // some hosts keep the two pages apart
-  function open(rect, part) { // part: names (the black book) or quotes (the red one)
-    box.dataset.part = part; const page = 'book/index.html' + (part === 'names' ? '#names' : '#library');
-    clearTimeout(timer); from = rect; box.hidden = $('shade').hidden = false; openedAt = performance.now(); $('stage').classList.add('reading'); if (frame.getAttribute('src') !== page) frame.src = page;
-    move(rack(), 'none'); $('bookclose').focus({ preventScroll: true });
+  // the book says when its 8 Ball is chosen, and gives a quote when it is asked for one
+  addEventListener('message', e => { if (e.source !== frame.contentWindow || !e.data) return; if (e.data.book === 'ball' && !box.hidden && !going) onBall(); if (e.data.book === 'quote' && typeof e.data.he === 'string' && typeof e.data.en === 'string') onQuote({ he: e.data.he, en: e.data.en, source: (Array.isArray(e.data.source) ? e.data.source : []).map(s => s ? String(s) : '') }); });
+  function open(item) { // names (the black book) or quotes (the red one)
+    box.dataset.part = item.id; const to = 'book/index.html' + (item.id === 'names' ? '#names' : '#library');
+    going = false; box.hidden = $('shade').hidden = false; openedAt = performance.now(); stage.classList.add('reading'); if (frame.getAttribute('src') !== to) frame.src = to;
+    hand.book.open(item, page, () => box.classList.add('open')); $('bookclose').focus({ preventScroll: true });
   }
   function close() {
-    if (box.hidden || box.classList.contains('going')) return; box.classList.add('going'); $('shade').hidden = true; try { frame.contentDocument.querySelectorAll('video').forEach(v => v.pause()); } catch {}
-    const done = () => { box.hidden = true; box.classList.remove('going'); $('stage').classList.remove('reading'); onClose(); };
-    if (still) return done(); move('none', rack()); timer = setTimeout(done, 560);
+    if (box.hidden || going) return; going = true; $('shade').hidden = true; box.classList.remove('open'); try { frame.contentDocument.querySelectorAll('video').forEach(v => v.pause()); } catch {}
+    hand.book.close(() => { box.hidden = true; going = false; stage.classList.remove('reading'); onClose(); });
   }
   $('bookclose').onclick = close; $('shade').onclick = () => { if (performance.now() - openedAt > 500) close(); }; // the studio around the book is a way back too
-  return { open, close, get isOpen() { return !box.hidden; } };
+  return { open, close, draw() { frame.contentWindow?.postMessage({ book: 'draw' }, '*'); }, get isOpen() { return !box.hidden; } };
 }

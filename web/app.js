@@ -7,6 +7,7 @@ import { createSayings } from './screen.js';
 import { STORY } from './sayings.js';
 import { createBook } from './book.js';
 import { createGlow } from './glow.js';
+import { createHand } from './hand.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EYE = 1.6, R = .2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -23,6 +24,8 @@ catch (e) { fail('This browser cannot show 3D. Please open the page in a current
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc3d2e4);
 const cam = new THREE.PerspectiveCamera(65, 1, .04, 60); cam.rotation.order = 'YXZ';
 
+const hand = createHand({ renderer, cam, still }), ball = hand.ball;
+const draw = () => { renderer.render(scene, cam); hand.render(); };
 const S = buildStudio({ loadTex: u => loader.load(u) });
 scene.add(S.root);
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
@@ -121,6 +124,7 @@ function moveDoor(dt) {
 }
 
 function go(p) {
+  if (!p.ball) putBack();
   if (seat) return standUp(() => go(p));
   p = doorstep(p);
   closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
@@ -138,16 +142,17 @@ const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
 const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
 addEventListener('keydown', e => { if (!photoBox.hidden || book.isOpen) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else if (seat) standUp(); else closeArt(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else if (seat) standUp(); else if (ball.on) putBack(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
-canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
+canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, ball: ball.hit(e) }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
 canvasEl.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') { mouse = { clientX: e.clientX, clientY: e.clientY }; hover(); } return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.ball) { ball.pull(dx, dy); if (drag.moved > 160) { drag.moved = 7; ball.shake(); } return; } // shaken by hand
   if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; if (seat) seat.look = null; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
 });
-const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.moved <= 6 && e.type === 'pointerup'; drag = null; if (tap) click(e); };
+const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.moved <= 6 && e.type === 'pointerup', onBall = drag.ball; drag = null; if (tap) onBall ? ball.shake() : click(e); };
 canvasEl.addEventListener('pointerup', up); canvasEl.addEventListener('pointercancel', up);
 canvasEl.addEventListener('pointerleave', () => { mouse = null; hover(); });
 canvasEl.addEventListener('wheel', e => { e.preventDefault(); if (focus) focus.held = true; cam.fov = clamp(cam.fov + e.deltaY * .03, focus ? 14 : 32, 78); cam.updateProjectionMatrix(); }, { passive: false });
@@ -267,13 +272,21 @@ function storyButtons() {
 }
 // Hadaya's Book: it comes out of the rack and opens over the studio
 const BOOK = { app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
-const book = createBook({ still, onClose: () => { mouse = null; if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
+let rising = false; // the 8 Ball was chosen in the book: the book goes home first, then the visitor steps back into the room with the ball
+const book = createBook({ still, hand, onQuote: q => ball.give(q),
+  onBall: () => { const b = $('book'); rising = true; ball.show([b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2]); book.close(); },
+  onClose: () => { mouse = null; if (rising) { rising = false; $('eight').hidden = false; $('ballshake').textContent = 'Shake the ball'; $('ballsaid').textContent = ''; $('ballshake').focus({ preventScroll: true }); return go({ ...at('', .62, 3.0, .25, 1.45, -1.5, 'Shake the 8 Ball for a quote from Hadaya\u2019s Book'), ball: 1, back: 1 }); } if (focus?.art) $('capplay').focus({ preventScroll: true }); } });
+ball.floor = () => $('eight').hidden ? 90 : $('eight').offsetHeight + 28; ball.draw = () => { $('ballshake').setAttribute('aria-disabled', 'true'); $('ballsaid').textContent = ''; $('note').classList.remove('on'); book.draw(); };
+const rested = () => { $('ballshake').removeAttribute('aria-disabled'); $('ballshake').textContent = 'Shake again'; };
+ball.onQuote = q => { rested(); $('ballsaid').textContent = [q.he, q.en, ...q.source].filter(Boolean).join('. '); $('note').classList.remove('on'); }; ball.onEmpty = () => { rested(); say('No quote came out. Shake it once more.'); };
+function putBack() { if (!ball.on || rising) return; const had = $('eight').contains(document.activeElement); ball.hide(); $('eight').hidden = true; $('ballshake').removeAttribute('aria-disabled'); if (had) canvasEl.focus({ preventScroll: true }); }
+$('ballshake').onclick = () => ball.shake(); $('ballback').onclick = putBack;
 const bookName = () => { $('capby').textContent = S.books.front ? 'Quotes, the red book' : 'Names, the black book'; $('capby').hidden = false; };
 // the two books change places
 let flip = -1; const flipBooks = () => { if (flip < 0) flip = still ? 1 : 0; };
 function moveBooks(dt) { if (flip < 0) return; flip = Math.min(1, flip + dt / 1.5); S.books.pose(flip); if (flip < 1) return; flip = -1; S.books.front = 1 - S.books.front; S.books.pose(0); if (focus?.art?.book) bookName(); }
 $('capflip').onclick = flipBooks;
-const openBook = () => { const c = focus.art, a = toStage(casePoint(c, [0, 0]), 4), b = toStage(casePoint(c, [1, 1]), 4); keys.clear(); const f = flip >= .3 ? 1 - S.books.front : S.books.front; book.open(a && b ? [...a, ...b] : null, S.books.list[f].id); };
+const openBook = () => { keys.clear(); const f = flip >= .3 ? 1 - S.books.front : S.books.front; book.open(S.books.list[f]); };
 $('capwatch').onclick = hush; $('capplay').onclick = () => { hush(); if (focus?.art?.book) return openBook(); sayings.pick(STORY); };
 $('caphear').onclick = () => {
   if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
@@ -327,6 +340,7 @@ function overlay() {
   tagged = best && best[1]; best ? shop.tag(...best) : shop.tag(null);
 }
 function hover() {
+  { const b = !!mouse && ball.hit(mouse); ball.hot(b); if (b) { spot = hot = null; canvasEl.style.cursor = 'pointer'; return; } }
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
   const near = focus?.kase; // close to an object, only what a click would open lights up
   hot = !h ? null : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
@@ -345,10 +359,10 @@ function click(e) {
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
   if (h.kase) { const c = h.kase, k = innerWidth < innerHeight ? 1.05 : .95, x = c.at[0] + c.n[0] * k, d = c.at[2] + c.n[1] * k, q = pos(nearest(x, d)); go({ ...at('', q.x, q.d, c.at[0], c.at[1], c.at[2], c.label) }); }
-  else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d }); aim(f); flash = 1; }
+  else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d, ball: ball.on }); aim(f); flash = 1; }
 }
 let photoAt = 0; // a tap that opens the photo also sends a click to the backdrop just after; ignore that one
-function openPhoto(a) { auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
+function openPhoto(a) { putBack(); auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
 function closePhoto() { if (photoBox.hidden) return; photoBox.hidden = true; canvasEl.focus({ preventScroll: true }); }
 $('artclose').onclick = closePhoto; photoBox.onclick = e => { if (e.target === photoBox && performance.now() - photoAt > 500) closePhoto(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !photoBox.hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
@@ -363,7 +377,7 @@ if (!document.fullscreenEnabled) $('full').hidden = true;
 
 // ---------- loop ----------
 let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0;
-function size() { const w = canvasEl.parentElement.clientWidth || 1, h = canvasEl.parentElement.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; baseFov = cam.aspect < .8 ? 74 : 62; if (!focus) cam.fov = baseFov; cam.updateProjectionMatrix(); if (grid) renderer.render(scene, cam); }
+function size() { const w = canvasEl.parentElement.clientWidth || 1, h = canvasEl.parentElement.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; baseFov = cam.aspect < .8 ? 74 : 62; if (!focus) cam.fov = baseFov; cam.updateProjectionMatrix(); if (grid) { hand.update(0); draw(); } }
 new ResizeObserver(size).observe(canvasEl.parentElement); size();
 const turn = (a, b, k) => { let e = (b - a) % (2 * Math.PI); if (e > Math.PI) e -= 2 * Math.PI; if (e < -Math.PI) e += 2 * Math.PI; return a + e * k; };
 let bob = 0;
@@ -390,17 +404,17 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus, outOfReach); hand.update(dt);
 }
 let last = 0;
 function frame(t) {
   const raw = (t - last) / 1000; last = t; update(Math.min(.05, raw));
-  renderer.render(scene, cam);
+  draw();
   if (raw > .03 && raw < .3) { if (++slow > 45 && dpr > .8) { dpr = Math.max(.8, dpr * .8); slow = 0; size(); } } else if (slow > 0) slow--; // stay smooth on slower devices
   requestAnimationFrame(frame);
 }
 const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); S.books.settle(); S.east.settle(); mergeStatic(S.root, [S.door.group, S.story, S.east]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: () => renderer.render(scene, cam), info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
