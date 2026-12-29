@@ -45,6 +45,8 @@ export function buildStudio({ loadTex, onMirror = true }) {
     if (s < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
     return add(g, m);
   }
+  // length along a curved ceiling, so that the plaster is not stretched where it gets steep
+  const along = f => { const N = 240, L = [0]; let p = f(0); for (let i = 1; i <= N; i++) { const q = f(i / N); L.push(L[i - 1] + hypot(q[0] - p[0], q[1] - p[1])); p = q; } return u => { const k = min(N - 1e-6, max(0, u) * N), i = k | 0; return lerp(L[i], L[i + 1], k - i); }; };
   const CELL = .09, seg = l => max(1, ceil(l / CELL));
   // straight wall a->b with lower/upper edge functions of u
   function wall(a, b, lo, hi, m, see, o = {}) {
@@ -68,22 +70,14 @@ export function buildStudio({ loadTex, onMirror = true }) {
   function plane(x, h, d, w, hh, m, n, off = .006, sg = 1) { const L = hypot(...n), o = add(new THREE.PlaneGeometry(w, hh, sg, sg), m, V(x + n[0] / L * off, h, d + n[1] / L * off)); o.rotation.y = Math.atan2(n[0], -n[1]); return o; }
 
   // ---------- floor: beige stone pavers in a random ashlar pattern ----------
-  const grainImg = loadTex('tex/paver.jpg');
-  const paverT = canvas(2048, 2048, (g, W) => {
-    const N = 24, c = W / N, used = Array.from({ length: N }, () => Array(N).fill(0)); g.fillStyle = '#8f8070'; g.fillRect(0, 0, W, W);
-    const sizes = [[3, 2], [2, 2], [2, 3], [2, 1], [1, 2], [3, 2], [2, 2], [1, 1]], tones = ['#cbbba6', '#c5b39d', '#d3c4b0', '#c0ae98', '#cfbdab', '#c9b9a3', '#d2c2b2', '#bcaa95'];
+  // The floor's own stones, straightened from the photos (dev/textures/floor.py). The draws keep the random numbers after this point as they were
+  { const N = 24, used = Array.from({ length: N }, () => Array(N).fill(0)), sizes = [[3, 2], [2, 2], [2, 3], [2, 1], [1, 2], [3, 2], [2, 2], [1, 1]];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!used[j][i]) {
       let s = [1, 1]; for (let t = 0; t < 9; t++) { const q = sizes[(rnd() * sizes.length) | 0]; let ok = 1; for (let b = 0; b < q[1]; b++) for (let a = 0; a < q[0]; a++) if (used[(j + b) % N][(i + a) % N]) ok = 0; if (ok) { s = q; break; } }
       for (let b = 0; b < s[1]; b++) for (let a = 0; a < s[0]; a++) used[(j + b) % N][(i + a) % N] = 1;
-      const tone = tones[(rnd() * tones.length) | 0], sp = Array.from({ length: 26 }, () => [rnd(), rnd(), rnd(), rnd()]);
-      for (const ox of [0, -W]) for (const oy of [0, -W]) {
-        const x = i * c + 1.5 + ox, y = j * c + 1.5 + oy, w = s[0] * c - 3, h = s[1] * c - 3; if (x + w < 0 || y + h < 0) continue;
-        g.save(); g.beginPath(); g.roundRect(x, y, w, h, 5); g.clip(); g.fillStyle = tone; g.fillRect(x, y, w, h);
-        for (const q of sp) { g.fillStyle = q[2] > .5 ? 'rgba(255,240,215,.07)' : 'rgba(80,55,30,.06)'; g.beginPath(); g.ellipse(x + q[0] * w, y + q[1] * h, 8 + q[3] * 60, 5 + q[2] * 26, q[3] * 3, 0, 7); g.fill(); }
-        g.strokeStyle = 'rgba(80,62,44,.16)'; g.lineWidth = 4; g.strokeRect(x, y, w, h); g.restore();
-      }
-    }
-  }, 1);
+      for (let k = 0; k < 105; k++) rnd();
+    } }
+  const paverT = tex('floor.jpg', 1);
   const floorM = M2(0xffffff, { map: paverT, alb: 0xbfa98d });
   const floorUV = (u, v, p) => [p[0] * 1.5 / 3.9 , p[2] * 1.5 / 3.9];
   patch((u, v) => [lerp(-5.2, 1.95, u), 0, lerp(-4.95, 6.05, v)], 94, 122, floorM, [0, 2, 0], floorUV);
@@ -156,12 +150,12 @@ export function buildStudio({ loadTex, onMirror = true }) {
   wall([-.27, -1.84], [-.32, -.62], 0, 1.84, plaster, [.6, 1.4, -1.2], { skirt: 1 }); // pier, corridor side
   wall([-.32, -.62], [-.62, -.55], 0, 2.4, plaster, S2, { skirt: 1 });
   patch((u, v) => { const f = lerp(-1.84, -.6, v); return [lerp(-1.3, lerp(-.27, -.32, v), u), 1.84, f - (1 - u) * .28 * (1 - v)]; }, 12, 14, plaster, [0, 3, -1.2], (u, v, p) => [p[0], p[2]]); // shelf on top of the pier
-  patch((u, v) => { const a = PI * u, c = (b1.x0 + b1.x1) / 2, w = (b1.x1 - b1.x0) / 2 + .02, x = c - w * cos(a); return [x, vault(b1, x), lerp(DW, -.47, v)]; }, 44, 38, plaster, S1, (u, v) => [v * 3.35, u * 4]);
+  patch((u, v) => { const a = PI * u, c = (b1.x0 + b1.x1) / 2, w = (b1.x1 - b1.x0) / 2 + .02, x = c - w * cos(a); return [x, vault(b1, x), lerp(DW, -.47, v)]; }, 44, 38, plaster, S1, (z => (u, v, p) => [p[2], z(u)])(along(u => { const c = (b1.x0 + b1.x1) / 2, w = (b1.x1 - b1.x0) / 2 + .02, x = c - w * cos(PI * u); return [x, vault(b1, x)]; })));
   // rib between the two bays, stepping up to the taller vault
   patch((u, v) => { const x = lerp(b2.x0, b2.x1, u), l = x < b1.x0 ? 1.84 : x > b1.x1 ? 0 : vault(b1, x), h = vault(b2, x); return [x, lerp(l, max(l, h), v), -.47]; }, 60, 12, plaster, S2, (u, v, p) => [p[0], p[1]]);
   wall([1.36, -.47], [1.74, -.44], 0, 2.2, plaster, S2, { skirt: 1 });
   wall([1.74, -.44], [1.86, 2.02], 0, 2.24, plaster, S2, { skirt: 1 });            // right wall, second bay
-  patch((u, v) => { const a = PI * u, c = (b2.x0 + b2.x1) / 2, w = (b2.x1 - b2.x0) / 2 + .02, x = c - w * cos(a); return [x, vault(b2, x), lerp(-.47, A.front(x), v)]; }, 48, 26, plaster, S2, (u, v) => [v * 2.2, u * 4.6]);
+  patch((u, v) => { const a = PI * u, c = (b2.x0 + b2.x1) / 2, w = (b2.x1 - b2.x0) / 2 + .02, x = c - w * cos(a); return [x, vault(b2, x), lerp(-.47, A.front(x), v)]; }, 48, 26, plaster, S2, (z => (u, v, p) => [p[2], z(u)])(along(u => { const c = (b2.x0 + b2.x1) / 2, w = (b2.x1 - b2.x0) / 2 + .02, x = c - w * cos(PI * u); return [x, vault(b2, x)]; })));
   // niche side (glass-fronted stone niche, fridge, dark window)
   wall([-.62, -.55], [-.95, -.5], 0, 2.4, plaster, S2, {}); wall([-1.42, .42], [-1.05, .4], 0, 2.4, plaster, [0, 1, -.2], { skirt: 1 }); wall([-1.05, .4], [-1.05, .47], 0, 2.4, plaster, S2);
   wall([-1.42, -.52], [-.95, -.5], 0, 2.4, plaster, [-1, 1, .1]); wall([-1.42, -.52], [-1.42, .42], 0, 2.6, plWhite, S2);
@@ -175,7 +169,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   patch((u, v) => { const x = ax(u), l = arch(x); return [x, lerp(l, max(l, vault(b2, x)), v), A.front(x)]; }, 64, 26, plaster, S2);
   patch((u, v) => { const x = lerp(A.x1, 1.88, u); return [x, v * vault(b2, x), A.front(x)]; }, 3, 26, plaster, S2);
   patch((u, v) => { const x = lerp(-1.45, A.x0, u); return [x, v * vault(b2, x) , A.front(x)]; }, 6, 26, plaster, S2);
-  patch((u, v) => { const x = ax(u); return [x, arch(x), lerp(A.front(x), A.back(x), v)]; }, 72, 10, plaster, [ac, .6, 1.9], (u, v) => [v * .75, u * 5.5]);
+  patch((u, v) => { const x = ax(u); return [x, arch(x), lerp(A.front(x), A.back(x), v)]; }, 72, 10, plaster, [ac, .6, 1.9], (z => (u, v, p) => [p[2], z(u)])(along(u => [ax(u), arch(ax(u))])));
   { // collision: where the arch is lower than a person
     const xr = 1.72; solids.push([xr, A.front(xr), xr, A.back(xr)]); }
   for (let i = 0; i < 6; i++) plane(.45, 2.55, A.front(.45), .7, .61, logoMat(i == 5 ? 0x5c5148 : 0x3a332d), [.3, -1], .012 + i * .004);
@@ -186,7 +180,7 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const r3 = { x0: -1.34, x1: WX, s: 2.42, t: 2.86 };
   patch((u, v) => { const x = ax(u), l = arch(x); return [x, lerp(l, max(l, vault(r3, x)), v), A.back(x)]; }, 64, 20, plWarm, S3);
   patch((u, v) => { const x = lerp(A.x1, WX, u); return [x, v * vault(r3, x), A.back(x)]; }, 3, 26, plWarm, S3);
-  patch((u, v) => { const x = lerp(r3.x0, r3.x1, u); return [x, vault(r3, x), lerp(A.back(x), BK(x), v)]; }, 40, 26, plWarm, S3, (u, v, p) => [p[0], p[2]], cosU);
+  patch((u, v) => { const x = lerp(r3.x0, r3.x1, u); return [x, vault(r3, x), lerp(A.back(x), BK(x), v)]; }, 40, 26, plWarm, S3, (z => (u, v, p) => [z(u), p[2]])(along(u => { const x = lerp(r3.x0, r3.x1, u); return [x, vault(r3, x)]; })), cosU);
   wall([CX, BK(CX)], [WX, BK(WX)], 0, u => vault(r3, lerp(CX, WX, u)), plWarm, S3, { skirt: 1, us: cosU, nu: 44 });
   wall([-.98, 1.24], [-.98, 2.72], 0, () => vault(r3, -.98), plWarm, S3, { skirt: 1 }); wall([-.98, 2.72], [CX, 2.78], 0, u => vault(r3, lerp(-.98, CX, u)), plWarm, S3, { skirt: 1 });            // damaged wall behind the armchairs
   { const y0 = 2.78, y1 = BK(CX); wall([CX, y0], [CX, y1], u => 1.5 + .85 * sqrt(max(0, 1 - (2 * u - 1) ** 2)), 2.44, plWarm, S3, { solid: false, us: cosU, nu: 30 }); }
@@ -426,13 +420,13 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const wsTop = d => 2.0 + .98 * sqrt(max(0, 1 - ((d - (Y0 + Y1) / 2) / ((Y1 - Y0) / 2)) ** 2)), sh2 = u => wsTop(lerp(Y0, Y1, u));
   wall([X0, Y0], [X0, Y1], 0, sh2, plWhite, WS, { us: cosU, nu: 44 });
   wall([X0, Y0], [XE, Y0], 0, 2.02, plWhite, WS); wall([X0, Y1], [XE, Y1], 0, 2.02, plWhite, WS); wall([XE, gw], [XE, Y1], 0, 2.6, plWhite, WS); wall([XE, Y0], [XE, c0], 0, 2.7, plWhite, WS, { solid: false });
-  patch((u, v) => { const d = lerp(Y0, Y1, u); return [lerp(X0, XE + .005, v), wsTop(d), d]; }, 44, 38, plWhite, WS, (u, v, p) => [p[0], u * 4.8], cosU);
+  patch((u, v) => { const d = lerp(Y0, Y1, u); return [lerp(X0, XE + .005, v), wsTop(d), d]; }, 44, 38, plWhite, WS, (z => (u, v, p) => [p[0], z(u)])(along(u => { const d = lerp(Y0, Y1, u); return [d, wsTop(d)]; })), cosU);
   patch((u, v) => { const d = lerp(c0, gw, u); return [XE, lerp(2.44, max(2.44, wsTop(d)), v), d]; }, 20, 5, plWhite, WS);
   { const sh = new THREE.Shape(); sh.moveTo(-.8, 0); sh.lineTo(.8, 0); sh.lineTo(.8, 1.0); sh.absellipse(0, 1.0, .8, .75, 0, PI); const o = add(new THREE.ShapeGeometry(sh, 20), M2(0x6d6258), V(-4.05, 0, Y0 + .01)); o.rotation.y = PI; } // recessed arch
   // acoustic panels on the vault
   for (const [d, x] of [[2.8, -2.3], [2.8, -3.2], [2.8, -4.1], [5.4, -2.3], [5.4, -3.2], [5.4, -4.1]]) for (const k of [-1, 1]) { const dd = d + (d < 4 ? .18 : -.18) * k, h = wsTop(dd) - .05, e = .02, sl = (wsTop(dd + e) - wsTop(dd - e)) / (2 * e); const o = add(new THREE.BoxGeometry(.74, .05, .34, 6, 1, 3), M2(0xb8aa95), V(x, h, dd)); o.rotation.x = Math.atan(sl); }
   // back wall: pegboard with the real tools, cabinets, AC
-  box(X0 + .02, 1.18, 3.5, .025, .62, .9, M2(0xa9713f)); plane(X0 + .033, 1.49, 3.5, .88, .6, M2(0xffffff, { map: tex('peg.jpg'), alb: 0x8d6a4a }), [1, 0], .004, 6);
+  box(X0 + .02, 1.18, 3.5, .025, .62, .9, M2(0xa9713f)); plane(X0 + .033, 1.49, 3.5, .88, .6, M2(0xffffff, { map: tex('board.jpg'), alb: 0x8d6a4a }), [1, 0], .004, 6);
   box(X0 + .2, 1.3, 4.72, .36, .56, 1.2, birch); for (const d of [4.32, 4.72, 5.12]) { box(X0 + .385, 1.32, d, .008, .52, .385, birch); add(new THREE.SphereGeometry(.014, 10, 8), steelD, V(X0 + .4, 1.38, d + .1)); }
   box(X0 + .2, 0, 4.85, .36, 1.28, 1.6, M2(0xc9c79a)); for (const d of [4.27, 4.65, 5.03, 5.41]) box(X0 + .385, .7, d, .008, .55, .365, M2(0xd3d1a6));
   box(X0 + .12, 2.2, 4.35, .22, .3, 1.05, white, { r: .03 }); box(X0 + .24, 2.23, 4.35, .01, .012, .95, grey);
