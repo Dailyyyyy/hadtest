@@ -1,6 +1,7 @@
 // Walking, looking, touring. The room itself is built in scene.js.
 import * as THREE from 'three';
 import { buildStudio, V } from './scene.js';
+import { createStreet, ground } from './street.js';
 import { applyLight, mergeStatic } from './light.js';
 import { createShop, SHOWCASES, spots } from './shop.js';
 import { createSayings } from './screen.js';
@@ -18,7 +19,7 @@ function fail(msg) { $('load').hidden = false; $('loadmsg').textContent = msg; $
 
 const manager = new THREE.LoadingManager();
 manager.onProgress = (u, n, t) => { $('fill').style.width = Math.round(100 * n / t) + '%'; };
-const loader = new THREE.TextureLoader(manager), texReady = new Promise(r => { manager.onLoad = r; });
+const loose = new THREE.TextureLoader(), loader = new THREE.TextureLoader(manager), texReady = new Promise(r => { manager.onLoad = r; });
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' }); }
@@ -31,6 +32,7 @@ const draw = () => { renderer.render(scene, cam); hand.render(); };
 const S = buildStudio({ loadTex: u => loader.load(u) });
 scene.add(S.root); ball.put(scene, S.eight, V); const dog = createDog({ scene, renderer, cam, V, spot: S.cookie, mirror: S.mirror, still });
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
+const street = Promise.all([light, texReady]).then(() => createStreet({ loadTex: (u, a, b) => loose.load(u, a, undefined, b), stone: S.stone })).then(g => { scene.add(g); S.ends.push(g); S.street = g; }).catch(e => console.warn('street', e));
 
 // ---------- state ----------
 const me = { x: -2.5, d: -7.55, yaw: .76, pitch: .17, eye: EYE };       // yaw 0 looks into the shop
@@ -40,7 +42,7 @@ const keys = new Set(), stick = { x: 0, y: 0 };
 
 // ---------- collision: a circle against wall segments ----------
 const segs = S.solids.filter(s => Math.hypot(s[2] - s[0], s[3] - s[1]) > .01);
-segs.push([-6, -8, 6, -8], [-6, -8, -6, -5.2], [6, -8, 6, -5.2]);
+segs.push([-5.7, -8, 6, -8], [6, -8, 6, -5.2]);
 function push(p) {
   for (let it = 0; it < 4; it++) for (const s of (S.door.open < .55 ? [...segs, S.door.solid] : segs)) {
     const ax = s[0], ad = s[1], bx = s[2] - ax, bd = s[3] - ad, t = clamp(((p.x - ax) * bx + (p.d - ad) * bd) / (bx * bx + bd * bd), 0, 1);
@@ -52,7 +54,7 @@ function push(p) {
 function step(dx, dd) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dd) / .06)); for (let i = 0; i < n; i++) { me.x += dx / n; me.d += dd / n; push(me); } }
 
 // ---------- route finding on a small grid so taps and stops walk around the furniture ----------
-const G = { x0: -6, d0: -8, c: .1, w: 120, h: 130 }; let grid = null, room = null; // room: how far the nearest wall or furniture is
+const G = { x0: -13.6, d0: -9.2, c: .1, w: 196, h: 142 }; let grid = null, room = null; // room: how far the nearest wall or furniture is
 const roomAt = (x, d) => { let m = 9; for (const s of segs) { const bx = s[2] - s[0], bd = s[3] - s[1], t = clamp(((x - s[0]) * bx + (d - s[1]) * bd) / (bx * bx + bd * bd), 0, 1); m = Math.min(m, Math.hypot(x - s[0] - bx * t, d - s[1] - bd * t)); } return m; };
 function buildGrid() {
   const free = new Uint8Array(G.w * G.h), r = R + .015; room = new Float32Array(free.length);
@@ -90,6 +92,7 @@ const yawTo = (x, d, tx, td) => Math.atan2(tx - x, td - d);
 const at = (name, x, d, tx, th, td, note, eye = EYE) => ({ name, x, d, yaw: yawTo(x, d, tx, td), pitch: Math.atan2(th - eye, Math.hypot(tx - x, td - d)), note, eye, goal: [tx, td] });
 const places = [ // art: a click on the place opens it, like a click on the thing itself. zoom, stay: closer and longer in the guided tour
   at('HaYehudim St.', -2.5, -7.55, -.35, 2.15, -5.3, 'HaYehudim Street, the way in: number 91, with the hanging sign'),
+  { ...at('Yeshiva Girls\u2019 Bench', -9.25, -4.05, -7.5, .5, -3.524, 'The Yeshiva Girls\u2019 Bench, created by Baruch Hadaya', 1.78), art: 'bench', zoom: 58, stay: 1 },
   at('Entrance', .1, -4.0, -.1, 1.45, 0, 'Lit cases on both sides, the seating room ahead'),
   { ...at('Gam Ze Yaavor', .55, -1.12, 1.4, 1.64, -1.12, 'Gam Ze Yaavor, this too shall pass: the story, framed on the wall', 1.62), art: 'story', zoom: 42, stay: 1 },
   at('Silver and cuffs', .35, -2.3, 1.42, 1.38, -2.2, 'Bangles, cuffs and fine chains'),
@@ -112,21 +115,22 @@ let noteT = 0; function say(t, d = 4.5) { $('note').textContent = t; $('note').c
 
 // The front door stays shut. It opens only for a walk that goes through it (a click on the door, a place, the tour),
 // swings away from the visitor, and shuts behind them.
-const side = d => d > S.door.d ? 1 : -1, CLEAR = .95;
+const side = (d, x = 0) => d > S.door.d && x > -5.4 ? 1 : -1, CLEAR = .95;
 function doorstep(p) {
-  const off = p.d - S.door.d, here = side(me.d); if (Math.abs(p.x - S.door.at[0]) > 1) return p;
+  const off = p.d - S.door.d, here = side(me.d, me.x); if (Math.abs(p.x - S.door.at[0]) > 1) return p;
   if (Math.abs(off) < .25) return { ...p, d: S.door.d + here * .25 };
-  return side(p.d) !== here && Math.abs(off) < CLEAR ? { ...p, d: S.door.d + side(p.d) * CLEAR } : p;
+  return side(p.d, p.x) !== here && Math.abs(off) < CLEAR ? { ...p, d: S.door.d + side(p.d) * CLEAR } : p;
 }
 function throughDoor() { const s = -side(me.d); go({ x: S.door.at[0], d: S.door.d + s * 1.05, yaw: s > 0 ? 0 : Math.PI, pitch: -.04 }); }
 function moveDoor(dt) {
-  const dr = S.door, off = me.d - dr.d, ahead = !!auto && auto.path.some(q => side(q.d) !== side(me.d));
-  if (ahead && dr.open < .02) dr.way = -side(me.d);
-  const leaving = !!auto && auto.path.length > 0 && dr.open > 0 && side(me.d) === dr.way && Math.abs(off) < CLEAR - .1 && Math.abs(me.x - dr.at[0]) < 1.2;
+  const dr = S.door, off = me.d - dr.d, ahead = !!auto && auto.path.some(q => side(q.d, q.x) !== side(me.d, me.x));
+  if (ahead && dr.open < .02) dr.way = -side(me.d, me.x);
+  const leaving = !!auto && auto.path.length > 0 && dr.open > 0 && side(me.d, me.x) === dr.way && Math.abs(off) < CLEAR - .1 && Math.abs(me.x - dr.at[0]) < 1.2;
   dr.target = ahead && Math.hypot(off, me.x - dr.at[0]) < 2.2 || leaving ? 1 : 0;
   dr.open += clamp(dr.target - dr.open, -dt * 1.1, dt * 1.1); const o = dr.open; dr.group.rotation.y = dr.way * 1.62 * o * o * (3 - 2 * o);
 }
 
+let up_ = 0; const rise = () => up_ = ground(me.x, me.d); // the street climbs towards the square
 const VIEW = S.solids.filter(s => !s.low), SIGHTS = [...S.cases, ...S.arts].map(c => [c.at[0], c.at[2], c.n[0], c.n[1]]);
 function go(p) {
   if (p.art && !touring) return viewArt(S.arts.find(a => a.id === p.art), p.name);
@@ -173,6 +177,7 @@ function pick(e) {
   const seatHit = () => { let b = null, B = 1e9; if (passes && (seat || Math.hypot(me.x - NOOK.at[0], me.d - NOOK.at[2]) < 6 && sees(o, V(...NOOK.at), 1))) for (const s of S.seats) if (s !== seat?.s) { const q = ray.intersectObject(s.body, true)[0]; if (q && q.distance < B) { B = q.distance; b = { seat: s }; } } return b; };
   if (seat && !passes) return seatHit();
   for (const c of [...S.cases, ...S.arts]) { // jewellery cases and the captioned art
+    if (c.flat) { const t = onBench(c, o, d); if (t > 0 && t < bt && t < 6 && sees(o, V(...c.at), t)) { best = { art: c }; bt = t; } continue; }
     const n = new THREE.Vector3(c.n[0], 0, -c.n[1]), p = V(...c.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt || (c.from && t > 5)) continue;
     const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < c.hh / 2 && Math.hypot(h.x, h.z) < c.w / 2 + .02 && sees(o, p, t)) { best = c.from ? { art: c } : { kase: c, uv: caseUV(c, h) }; bt = t; }
   }
@@ -185,8 +190,12 @@ function pick(e) {
   { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
   { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
   if (!best || best.nook) { const s = seatHit(); if (s) return s; }
-  if (d.y < -.01) { const t = -o.y / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
+  if (d.y < -.01) { const t = (up_ - o.y) / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
   return best;
+}
+function onBench(c, o, d) { // its round top, or the sign above it
+  const f = c.flat, s = c.sign, t = (f.h - o.y) / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t > 0 && x < s.at[0] && Math.hypot(x - f.x, dd - c.at[2]) < f.r) return t;
+  const q = (s.at[0] - o.x) / d.x; return q > 0 && Math.abs(o.y + d.y * q - s.at[1]) < s.hh / 2 && Math.abs(-(o.z + d.z * q) - s.at[2]) < s.w / 2 ? q : -1;
 }
 const underArch = (y, d) => { const n = S.nook, q = (d - n.d) / (n.w / 2); return Math.abs(q) < 1 && y < n.h1 - n.r + n.r * Math.sqrt(1 - q * q); };
 const crossing = (o, bx, bd) => S.solids.reduce((m, s) => { if (seat && s.nook) return m; const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
@@ -326,7 +335,7 @@ $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
     const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
-    if (!focus && !touring && !auto && !(seat?.t < 1) && l < 3.4 && side(me.d) === side(a.at[2]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
+    if (!focus && !touring && !auto && !(seat?.t < 1) && l < 3.4 && side(me.d, me.x) === side(a.at[2], a.at[0]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
@@ -423,7 +432,7 @@ function update(dt) {
     const off = aim === undefined ? 0 : wrap(aim - me.yaw), end = a.yaw === undefined || !a.look ? 1 : clamp(1 - a.left / 1.5, 0, 1), tilt = -.04 + (a.pitch + .04) * end * end * (3 - 2 * end);
     me.yaw += ease(a, off, dt); me.pitch += (tilt - me.pitch) * (1 - Math.exp(-dt * 3.2));
     if (a.path.length) {
-      const waits = S.door.open < .55 && Math.hypot(me.x - S.door.at[0], me.d - S.door.d) < 1.05 && a.path.some(q => side(q.d) !== side(me.d)); // let the door open first
+      const waits = S.door.open < .55 && Math.hypot(me.x - S.door.at[0], me.d - S.door.d) < 1.05 && a.path.some(q => side(q.d, q.x) !== side(me.d, me.x)); // let the door open first
       a.v = waits ? 0 : pace(a.v, a.left, off, a.look ? Math.abs(a.look.at(here + .3) - a.look.at(here)) / .3 : 0, dt); moving = a.v / 1.35;
       for (let m = a.v * dt; m > 0 && a.path.length;) { const t = a.path[0], dx = t.x - me.x, dd = t.d - me.d, l = Math.hypot(dx, dd); if (l <= m) { me.x = t.x; me.d = t.d; a.path.shift(); m -= l; a.left -= l; } else { me.x += dx / l * m; me.d += dd / l * m; a.left -= m; m = 0; } }
     } else if (a.yaw === undefined || Math.abs(off) < .006 && Math.abs(a.spin) < .03 && Math.abs(a.pitch - me.pitch) < .02) { sitAt = a.eye; auto = null; a.done?.(); }
@@ -435,7 +444,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y + rise(), me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt);
 }
 let last = 0;
 function frame(t) {
@@ -448,5 +457,5 @@ const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); S.books.settle(); S.east.settle(); mergeStatic(S.root, [S.door.group, S.story, S.east]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
 setTimeout(() => dog.load().catch(() => {}), 1200); // the room comes first
-window.studio = { dog, cam, sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { street, dog, cam, sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

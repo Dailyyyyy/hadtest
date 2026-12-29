@@ -20,7 +20,7 @@ const run = async (name, opt, url, b) => {
     await p.click('#pupclose'); ok(!await open(), 'closes'); await go(60); ok(await p.evaluate(() => Math.abs(studio.me.eye - 1.6) < .1), 'stands up again');
     ok(await p.isVisible('#to-cookie'), 'a button for him'); await start(); await p.click('#to-cookie'); await go(200); ok(await open(), 'the button opens it'); await p.keyboard.press('Escape'); ok(!await open(), 'Escape');
     await start(); await p.evaluate(() => document.getElementById('to-cookie').click()); await go(200); ok(await open(), 'again'); await p.keyboard.down('ArrowDown'); await go(10); await p.keyboard.up('ArrowDown'); ok(!await open(), 'walking away closes it');
-    await p.evaluate(() => document.getElementById('to-cookie').click()); await go(200); await p.evaluate(() => studio.go(studio.places[1])); ok(!await open(), 'another place closes it');
+    await p.evaluate(() => document.getElementById('to-cookie').click()); await go(200); await p.evaluate(() => studio.go(studio.places[2])); ok(!await open(), 'another place closes it');
     await p.evaluate(() => { put(1.62, 3.42, 1.42, .1, 4); }); await go(200); await p.evaluate(() => studio.sitDown(studio.S.seats[0])); await go(150); const s = (await where()).filter(q => q[2]); if (s.length) { await p.mouse.click(s[s.length >> 1][0], s[s.length >> 1][1]); await go(300); ok(await open(), 'from the Zoola seat'); }
   } catch (e) { bad.push('STOP ' + e.message.slice(0, 300)); }
   console.log(name, JSON.stringify(bad));

@@ -23,19 +23,20 @@ const floorLight = 'varying vec2 q; uniform float on; void main(){ vec2 p = (q -
 
 export function createGlow({ scene, S, still, dog }) {
   const list = [];
-  function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide, parts }) {
+  function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide, parts, most = 1 }) {
     const uniforms = { size: { value: new THREE.Vector2(...size) }, mid: { value: new THREE.Vector2(...mid) }, half_: { value: new THREE.Vector2(w / 2, h / 2) }, arch: { value: new THREE.Vector2(...arch) }, on: { value: 0 }, fill: { value: fill } };
     const base = { uniforms, vertexShader, side, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const o = new THREE.Group(), dst = { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor };
     if (parts) for (const q of parts) for (const m of [{ fragmentShader: roundInner, ...dst }, { fragmentShader: roundOuter }]) { const c = new THREE.Mesh(q.geometry.clone(), new THREE.ShaderMaterial({ ...base, vertexShader: roundVertex, ...m })); c.position.copy(q.position); c.quaternion.copy(q.quaternion); o.add(c); }
     const g = parts ? null : geometry || new THREE.PlaneGeometry(...size);
     if (g) o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: inner, ...dst })), new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, fragmentShader: outer })));
-    o.children.forEach((m, i) => { m.renderOrder = 5 + i; }); o.visible = false; list.push({ target, o, on: uniforms.on, k }); return o;
+    o.children.forEach((m, i) => { m.renderOrder = 5 + i; }); o.visible = false; list.push({ target, o, on: uniforms.on, k, most }); return o;
   }
   const hang = (target, w, h, out, o, a = target) => { const m = light(target, w, h, o); m.position.copy(V(...a.at)).add(new THREE.Vector3(a.n[0], 0, -a.n[1]).multiplyScalar(out)); m.rotation.y = Math.atan2(a.n[0], -a.n[1]); scene.add(m); };
   for (const c of S.cases) hang(c, c.w, c.hh, .032, { arch: [c.w / 2, Math.min(c.hh * .5, c.w * .53)] });
   for (const a of S.arts) {
     if (a.mesh) { const m = light(a, a.w * .96, a.hh, { arch: [a.w * .48, a.w * .42], geometry: a.mesh.geometry.clone(), size: a.size, mid: a.mid, side: THREE.DoubleSide, fill: .12 }); m.position.copy(a.mesh.position); scene.add(m); } // carved in the curved wall
+    else if (a.flat) { const f = a.flat, m = light(a, a.w, f.depth, { arch: [a.w / 2, f.r], fill: 0, k: .3, most: .45 }), b = a.sign; m.position.copy(V(a.at[0], f.h + .006, a.at[2])); m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); scene.add(m); hang(a, b.w, b.hh, .012, { fill: .05 }, { at: b.at, n: a.n }); } // lying down, with its sign on the wall
     else hang(a, a.w, a.hh, .006, { fill: a.book ? .2 : .05 });
   }
   for (const p of S.photos) hang(p, p.w, p.hh, .006, { fill: .05 });
@@ -56,7 +57,7 @@ export function createGlow({ scene, S, still, dog }) {
     update(dt, hot, quiet, off) {
       t += dt; const s = .5 - .5 * Math.cos(t / BEAT * 2 * Math.PI), swell = quiet ? 0 : still ? .4 : .62 * s * s * (3 - 2 * s);
       for (const l of list) {
-        const want = off(l.target) ? 0 : l.target === hot ? 1 : swell * l.k;
+        const want = off(l.target) ? 0 : l.target === hot ? l.most ?? 1 : swell * l.k;
         l.on.value = still ? want : l.on.value + (want - l.on.value) * (1 - Math.exp(-dt * 7)); l.o.visible = l.on.value > .004; l.also?.(l.on.value);
       }
     },

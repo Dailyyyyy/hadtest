@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 import { Reflector } from './lib/Reflector.js';
+import { BENCH, streetSolids } from './street.js';
 
 export const V = (x, h, d) => new THREE.Vector3(x, h, -d);
 const lerp = (a, b, t) => a + (b - a) * t, { sin, cos, PI, max, min, sqrt, ceil, hypot, abs } = Math;
@@ -86,28 +87,29 @@ export function buildStudio({ loadTex, onMirror = true }) {
   const floorM = M2(0xffffff, { map: paverT, alb: 0xbfa98d });
   const floorUV = (u, v, p) => [p[0] * 1.5 / 3.9 , p[2] * 1.5 / 3.9];
   patch((u, v) => [lerp(-5.2, 1.95, u), 0, lerp(-4.95, 6.05, v)], 94, 122, floorM, [0, 2, 0], floorUV);
+  const FL = -2.3; // left of here the street is the measured one, in street.js
   const streetT = tex('street.jpg'); streetT.wrapS = streetT.wrapT = THREE.MirroredRepeatWrapping; const cobble = M2(0xffffff, { map: streetT, alb: 0x8f8a80 }); // the real paving, x -3.77..1.75
-  patch((u, v) => [lerp(-9, 9, u), -.04, lerp(-8.6, -4.95, v)], 70, 18, cobble, [0, 2, -6], (u, v, p) => [(p[0] + 3.77) / 5.52 * 1.5, (p[2] + 8.1) / 2.8 * 1.5]);
+  patch((u, v) => [lerp(FL, 9, u), -.04, lerp(-8.6, -4.95, v)], 44, 18, cobble, [0, 2, -6], (u, v, p) => [(p[0] + 3.77) / 5.52 * 1.5, (p[2] + 8.1) / 2.8 * 1.5]);
 
   // ---------- street ----------
   const outArch = u => { const x = lerp(D.x0 - .04, D.x1 + .04, u), c = (D.x0 + D.x1) / 2, w = (D.x1 - D.x0) / 2 + .04; return 1.72 + .78 * sqrt(max(0, 1 - ((x - c) / w) ** 2)); };
   const cosU = t => .5 - .5 * cos(PI * t);
   const FR = { x0: -3, x1: 2.2, h0: -.04, h1: 3.8 }, front = M2(0xffffff, { map: tex('front.jpg'), alb: 0xb7a78e }), fuv = (u, v, p) => [(p[0] - FR.x0) / (FR.x1 - FR.x0) * 1.5, (p[1] - FR.h0) / (FR.h1 - FR.h0) * 1.5]; // the real street front
-  wall([-9, -5.3], [FR.x0, -5.3], -.04, 5.6, stone, [-3, 2, -7]); const nEast = root.children.length; wall([FR.x1, -5.3], [9, -5.3], -.04, 5.6, stone, [3, 2, -7]); const east = root.children.slice(nEast); wall([FR.x0, -5.3], [FR.x1, -5.3], FR.h1, 5.6, stone, [0, 2, -7], { solid: false });
-  for (const [a, b] of [[FR.x0, D.x0 - .04], [D.x1 + .04, FR.x1]]) { patch((u, v) => [lerp(a, b, u), lerp(FR.h0, FR.h1, v), -5.3], seg(b - a), 43, front, [0, 2, -7], fuv); solids.push([a, -5.3, b, -5.3]); }
+  const nEast = root.children.length; wall([FR.x1, -5.3], [9, -5.3], -.04, 5.6, stone, [3, 2, -7]); const east = root.children.slice(nEast); wall([FL, -5.3], [FR.x1, -5.3], FR.h1, 5.6, stone, [0, 2, -7], { solid: false });
+  for (const [a, b] of [[FL, D.x0 - .04], [D.x1 + .04, FR.x1]]) { patch((u, v) => [lerp(a, b, u), lerp(FR.h0, FR.h1, v), -5.3], seg(b - a), 43, front, [0, 2, -7], fuv); solids.push([a, -5.3, b, -5.3]); }
   patch((u, v) => { const l = outArch(u); return [lerp(D.x0 - .04, D.x1 + .04, u), lerp(l, FR.h1, v), -5.3]; }, 40, 20, front, [0, 2, -7], fuv, cosU);
   // across the street: the arched recess with the bench and the barred windows, from the photos
   const OP = { x0: 1.55, x1: -5.7, h0: -.1, h1: 5 }, opp = M2(0xffffff, { map: tex('opp.jpg'), alb: 0x8d8172 });
   patch((u, v) => [lerp(OP.x0, OP.x1, u), lerp(-.04, OP.h1, v), -8.1], 48, 30, opp, [0, 2, -7], (u, v, p) => [(p[0] - OP.x0) / (OP.x1 - OP.x0) * 1.5, (p[1] - OP.h0) / (OP.h1 - OP.h0) * 1.5]);
   const stoneB = M2(0xb9ab98, { map: stT, alb: 0x8d8172 });
-  wall([-9, -8.1], [OP.x1, -8.1], -.04, 6, stoneB, [0, 2, -7], { solid: false }); wall([OP.x0, -8.1], [9, -8.1], -.04, 6, stoneB, [0, 2, -7], { solid: false }); wall([OP.x1, -8.1], [OP.x0, -8.1], OP.h1, 6, stoneB, [0, 2, -7], { solid: false });
-  solids.push([-9, -8.1, 9, -8.1], [-6.4, -8.1, -6.4, -5.3], [6.4, -8.1, 6.4, -5.3]);
+  wall([OP.x0, -8.1], [9, -8.1], -.04, 6, stoneB, [0, 2, -7], { solid: false }); wall([OP.x1, -8.1], [OP.x0, -8.1], OP.h1, 6, stoneB, [0, 2, -7], { solid: false });
+  solids.push([OP.x1, -8.1, 9, -8.1], [6.4, -8.1, 6.4, -5.3], ...streetSolids());
   box(-2.1, 0, -8.04, .2, 5.6, .13, M2(0x2c2a2b), { s: .3 }); rod(V(-1.86, 3.1, -8.05), V(-1.86, 5.6, -8.05), .02, black);
   const ends = [];
   // the street running on both ways, and the upper floors. Shown as photographed, outside the light bake
   { const thin = (o) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, ...o }); m.userData.thin = 1; return m; };
-    for (const [x, f, ry] of [[9, 'endE.jpg', -PI / 2], [-9, 'endW.jpg', PI / 2]]) { const o = add(new THREE.PlaneGeometry(2.9, 9.3), thin({ map: tex(f) }), V(x, 4.35, -6.7)); o.rotation.y = ry; ends.push(o); }
-    const up = stT.clone(); up.repeat.set(7, 1.35); up.needsUpdate = true; for (const [d, h0, c] of [[-5.3, 5.6, 0xd2c4ac], [-8.1, 6, 0xb5a792]]) { const o = add(new THREE.PlaneGeometry(18, 9 - h0), thin({ map: up, color: c }), V(0, (9 + h0) / 2, d)); ends.push(o); }
+    for (const [x, f, ry] of [[9, 'endE.jpg', -PI / 2]]) { const o = add(new THREE.PlaneGeometry(2.9, 9.3), thin({ map: tex(f) }), V(x, 4.35, -6.7)); o.rotation.y = ry; ends.push(o); }
+    const up = stT.clone(); up.repeat.set(7, 1.35); up.needsUpdate = true; for (const [d, h0, c, x0] of [[-5.295, 5.6, 0xd2c4ac, -6.79], [-8.1, 6, 0xb5a792, -5.7]]) { const o = add(new THREE.PlaneGeometry(9 - x0, 9 - h0), thin({ map: up, color: c }), V((9 + x0) / 2, (9 + h0) / 2, d)); ends.push(o); }
   }
   const revealArch = (x0, x1, d0, d1, m, top, spring, inset = 0) => { // soffit + jambs of an arched reveal
     const c = (x0 + x1) / 2, w = (x1 - x0) / 2; patch((u, v) => { const t = u * 3.2 - .1, a = PI * min(1, max(0, (u - .28) / .44)); const x = c - w * cos(a), h = u < .28 ? spring * u / .28 : u > .72 ? spring * (1 - u) / .28 : spring + (top - spring) * sin(a); return [x, h, lerp(d0, d1, v)]; }, 64, seg(d1 - d0), m, [c, 1.2, (d0 + d1) / 2], (u, v) => [v * (d1 - d0), u * 6]); };
@@ -122,9 +124,8 @@ export function buildStudio({ loadTex, onMirror = true }) {
   // hanging show room sign on its iron bracket, manhole cover
   { const x = -.2, d = -5.82; box(x, 3.2, d, .022, .6, .72, M2(0x39435a), { s: .15 }); const m = M2(0xffffff, { map: tex('hang.jpg'), alb: 0x56607a }); for (const n of [-1, 1]) plane(x + n * .011, 3.5, d, .72, .6, m, [n, 0], .002, 5);
     rod(V(x, 3.86, -5.3), V(x, 3.86, -6.24), .014, black); rod(V(x, 4.12, -5.3), V(x, 3.87, -5.62), .01, black); for (const q of [-5.56, -6.08]) rod(V(x, 3.79, q), V(x, 3.86, q), .006, black); for (const [r, h, q] of [[.045, 3.9, -5.36], [.028, 3.905, -6.25]]) { const o = add(new THREE.TorusGeometry(r, .009, 8, 20, 5), black, V(x, h, q)); o.rotation.y = PI / 2; } }
-  // the neighbour's sign and arched door
-  { const x = -2.95, d = -5.8, m = M2(0xffffff, { map: tex('sign2.jpg'), alb: 0xc9bd9a }); box(x, 3.27, d, .02, .5, .8, M2(0xc9bd9a), { s: .15 }); for (const n of [-1, 1]) plane(x + n * .01, 3.52, d, .8, .5, m, [n, 0], .002, 5); rod(V(x, 3.84, -5.3), V(x, 3.84, -6.26), .014, woodD); for (const q of [-5.5, -6.1]) rod(V(x, 3.77, q), V(x, 3.84, q), .006, black);
-    const sh = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h); s.absellipse(0, h, w, w * .95, 0, PI); return new THREE.ShapeGeometry(s, 20); }; add(sh(.6, 1.7), M2(0x2c2723), V(-3.75, -.03, -5.306)).rotation.y = PI; add(sh(.54, 1.7), M2(0x67653f), V(-3.75, -.02, -5.309)).rotation.y = PI; for (const h of [.95, 1.7]) box(-3.75, h, -5.315, 1.1, .04, .02, frame); box(-3.75, 1.0, -5.313, .9, .5, .01, M2(0x5a3324)); }
+  // the neighbour's sign
+  { const x = -2.95, d = -5.8, m = M2(0xffffff, { map: tex('sign2.jpg'), alb: 0xc9bd9a }); box(x, 3.27, d, .02, .5, .8, M2(0xc9bd9a), { s: .15 }); for (const n of [-1, 1]) plane(x + n * .01, 3.52, d, .8, .5, m, [n, 0], .002, 5); rod(V(x, 3.84, -5.3), V(x, 3.84, -6.26), .014, woodD); for (const q of [-5.5, -6.1]) rod(V(x, 3.77, q), V(x, 3.84, q), .006, black); }
 
   // ---------- entrance door (opens) ----------
   const doorG = new THREE.Group(); doorG.position.copy(V(D.x0 + .36, 0, D.d)); root.add(doorG); // hinge beside the narrow side light
@@ -461,7 +462,8 @@ export function buildStudio({ loadTex, onMirror = true }) {
     { id: 'skyline', title: 'Jerusalem skyline', by: 'by Baruch Hadaya', at: [D.x1 + .02, 1.35, -4.4], n: [-1, 0], w: .48, hh: .74, from: [-.6, -4.05], ...carved[1] },
     { id: 'painting', title: 'Baruch Hadaya, 1950\u20132017', by: '', at: [WX - .03, 1.99, 4.11], n: [-1, 0], w: .86, hh: .51, from: [0, 4.1], eye: 1.99, sayings: 1 },
     { id: 'story', title: 'Gam Ze Yaavor', by: 'This too shall pass', at: [wx(-1.12) - .024, 1.64, -1.12], n: [-1, 0], w: .25, hh: .44, from: [.35, -1.12], eye: 1.64, story: 1, screen: [.414, .224] },
+    BENCH,
     { id: 'book', title: "Hadaya's Book", by: '', at: [1.42, .25, bx(1.42) - .235], n: [0, -1], w: .24, hh: .36, from: [1.0, 3.75], eye: 1.25, book: 1 },
   ];
-  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, eight, cookie, mirror, cardo, ends, east: east2, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
+  return { nook: { x: WX, d: zc, w: zw * 2, h0: .12, h1: zo.s + zo.r, r: zo.r }, seats, books, eight, cookie, mirror, cardo, ends, stone: stT, east: east2, root, solids, cases, arts, photos, door, story, storyDark, storyShadow, updaters, stops: null };
 }

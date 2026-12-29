@@ -14,9 +14,9 @@ for(const [n,d,s] of [['in',-6.4,1],['out',-3.6,-1]]){await p.evaluate(d=>put(-.
 // stop half way: still shuts, and nobody is caught in it
 await p.evaluate(()=>{put(-.15,-6.0,-.15,1.5,-4.95);document.getElementById('to-door').click();for(let i=0;i<400&&studio.me.d<-5.0;i++)run(1);key('ArrowDown',2);run(90)});q=await st();ok(q.open==0&&!q.walking,'stopped in the doorway',q);
 // the places still work from the street, and a carving seen from inside keeps the door shut
-await p.evaluate(()=>{put(-2.5,-7.55,-.35,2.1,-5.3);document.getElementById('place-1').click();run(500)});q=await st();ok(q.d>-4.2&&q.open==0,'street to entrance',q);await p.evaluate(()=>{top1=0;studio.viewArt(studio.S.arts[0]);run(420)});q=await st();ok(q.most==0,'carving',q);await p.evaluate(()=>{document.getElementById('capclose').click()});
+await p.evaluate(()=>{put(-2.5,-7.55,-.35,2.1,-5.3);document.getElementById('place-2').click();run(500)});q=await st();ok(q.d>-4.2&&q.open==0,'street to entrance',q);await p.evaluate(()=>{top1=0;studio.viewArt(studio.S.arts[0]);run(420)});q=await st();ok(q.most==0,'carving',q);await p.evaluate(()=>{document.getElementById('capclose').click()});
 // the window seat
 for(const v of [[-.3,2.6,1.9,.9,4.1],[.02,3.42,1.86,1.27,3.62]]){await p.evaluate(v=>put(...v),v);ok(await p.isVisible('#to-zoola'),'zoola badge',v);await shot('4-zoola');await p.click('#to-zoola');await p.evaluate(()=>run(420));q=await st();ok(Math.abs(q.x-1.62)<.12&&Math.abs(q.d-3.42)<.12&&await p.isHidden('#to-zoola'),'sits in the window',q)}await shot('5-seat');
-await p.evaluate(()=>{document.getElementById('place-10').click();run(420);put(.02,3.42,1.86,.75,3.62)});await tap(box.width*.42,box.height*.55);await p.evaluate(()=>run(420));q=await st();ok(Math.abs(q.x-2.36)<.02,'a click on the cushions sits down',q);
+await p.evaluate(()=>{document.getElementById('place-11').click();run(420);put(.02,3.42,1.86,.75,3.62)});await tap(box.width*.42,box.height*.55);await p.evaluate(()=>run(420));q=await st();ok(Math.abs(q.x-2.36)<.02,'a click on the cushions sits down',q);
 }catch(e){bad.push(e.message.slice(0,300))}console.log(name,JSON.stringify(bad));await b.close()};
 await Promise.all([run('desk',{viewport:{width:1000,height:640}}),run('phone',devices['iPhone 13'])]);s.close()})()
