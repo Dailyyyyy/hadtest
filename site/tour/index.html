@@ -19,7 +19,7 @@ button:hover{background:#dccbb1}button:focus-visible,#view:focus-visible{outline
 footer{flex:none;display:flex;align-items:center;gap:8px;background:var(--plaster);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + var(--in)) max(12px,env(safe-area-inset-left,0px))}
 nav{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;position:relative;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}nav::-webkit-scrollbar{display:none}nav::after{content:'';flex:0 0 24px}
 nav button{flex:none;font-weight:500}nav button[aria-current]{background:var(--ink);color:#fff}
-#tour{background:var(--red);color:#fff;flex:none}#tour:hover{background:#7d0d27}#full{flex:none}
+#tour{background:var(--red);color:#fff;flex:none}#tour:hover{background:#7d0d27}#full,#round{flex:none}nav i{flex:none;width:1px;margin:8px 8px;background:currentColor;opacity:.35}#veil{position:absolute;inset:0;background:#efe9df;opacity:0;pointer-events:none;transition:opacity .35s}#veil.on{opacity:1}
 #note,#hint{position:absolute;left:50%;transform:translateX(-50%);max-width:min(92vw,560px);width:max-content;padding:10px 18px;border-radius:6px;pointer-events:none;text-align:center;transition:opacity .4s}
 #note{top:calc(16px + env(safe-area-inset-top,0px));background:var(--plaster);opacity:0}#note.on{opacity:1}
 #hint{bottom:16px;background:rgba(44,34,27,.86);color:#fff;font-weight:500}#hint.off{opacity:0}
@@ -70,7 +70,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 @media(max-height:480px){#saynow{padding-block:8px}#saynow.on::after{display:none}#saynow button{flex:none;padding:0 12px}#saynow p{font-size:16px}}
 @media(max-width:760px) and (orientation:landscape){#shop,#sayings{flex-basis:46%}}
 @media(max-width:600px){#sit{gap:6px;padding:6px}#sit button{padding:0 11px;font-size:15px}}
-@media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
+@media(max-width:600px){#full{display:none}footer{flex-wrap:wrap}nav{flex:1 1 100%}#tour,#round{flex:1}#hint{bottom:16px;font-size:15px;max-width:calc(100vw - 172px);left:16px;transform:none;text-align:left}#pad{bottom:16px;right:16px}}
 @media(prefers-reduced-motion:reduce){*,#marks i::before{transition:none!important;animation:none!important}#marks i:not(.on)::before{opacity:.5}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
@@ -79,6 +79,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <div id="main">
 <div id="stage">
 <canvas id="view" tabindex="0" aria-label="3D view of the Hadaya studio. Use the arrow keys to walk and turn."></canvas>
+<div id="veil"></div>
 <p id="note" role="status"></p>
 <p id="hint">Drag to look. Click the floor to walk, or anything that glows.</p>
 <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
@@ -98,7 +99,7 @@ body:not(.ready) footer,body:not(.ready) #hint,body:not(.ready) #pad{visibility:
 <div id="saybody"><div id="saymain"></div><h2 id="saytitle" tabindex="-1">Smart Sayings</h2><p>Baruch Hadaya collected wise words, and shared them in these weekly videos.</p><div id="saygrid" role="group" aria-label="Choose a saying"></div></div>
 <div id="saynow"><p role="status" id="sayname"></p><span id="saylink"></span><button id="sayprev" type="button">Previous</button><button id="saynext" type="button">Next</button></div></aside>
 </div>
-<footer><nav id="places" aria-label="Places in the studio"></nav><button id="full" type="button">Full screen</button><button id="tour" type="button">Guided tour</button></footer>
+<footer><nav id="places" aria-label="Places in the studio"></nav><button id="full" type="button">Full screen</button><button id="round" type="button">Cardo walk</button><button id="tour" type="button">Guided tour</button></footer>
 <div id="art" role="dialog" aria-modal="true" aria-label="Framed photograph" hidden><button id="artclose" type="button">Close</button><figure><img alt=""><figcaption>Baruch Hadaya’s grandfather</figcaption></figure></div>
 <div id="load"><img src="tex/logo.png" alt="Hadaya"><p id="loadmsg">Opening the studio</p><div id="bar"><div id="fill"></div></div></div>
 <script type="module" src="app.js"></script>

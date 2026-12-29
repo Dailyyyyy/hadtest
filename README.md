@@ -16,10 +16,12 @@ then visit http://localhost:8000. Opening `index.html` directly from disk does n
 - `web/scene.js`: the room, furniture and jewellery cases. Units are metres, estimated from the video
 - `web/products.js`: the pieces in each showcase, with prices, text and links to the store. `web/shop.js` shows them, `web/shop` holds the store photos
 - `web/tex`: pictures taken from the video and photos (cases, street front, signs, the pictures by the Zoola)
+- `web/walk`, `web/walk.js`, `web/levels.js`: the street walk round to the Cardo and back: surfaces with their pictures in eleven stretches, loaded as one gets near, and the ways on the street and on the Cardo with the two stairs between them
 - `web/light.json`: precomputed lighting, one colour per vertex, loaded by `web/light.js`
 - `web/lib`: three.js (MIT licence, included)
 - `dev`: lighting and test tools, which need Node with Playwright, ffmpeg, and Python with numpy. `dev/bvh.module.js` is three-mesh-bvh by Garrett Johnson (MIT)
 - `dev/textures`: the scripts that cut the textures out of the video and photos, kept for reference. The originals are not in this repository
+- `dev/cardo`: the scripts that made `web/walk` from the street videos: `model.py` the measured surfaces, `paint.py` their pictures from the video frames, `pack.py` and `nav.py` the files for the page. The videos are not in this repository
 
 ## Changing the room
 
@@ -41,4 +43,6 @@ The finished package, with hosting and embedding instructions, is in `site/`. Th
     node dev/door.js         # the front door opens only when clicked, and the Zoola window hotspot
     node dev/shop.js         # every piece opens from the list and from the case
     node dev/walk.js         # random walking never crosses a wall, and the full tour
+    node dev/round.js        # the walk round the Cardo: every stop, both stairs, no wall crossed
+    node dev/walkview.js out.jpg "x,d,level,targetx,height,targetd"   # picture from any spot of that walk (level 1: the Cardo)
     node dev/look.js out.jpg "x,d,targetx,height,targetd"   # picture from any spot

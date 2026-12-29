@@ -1,7 +1,9 @@
 // Walking, looking, touring. The room itself is built in scene.js.
 import * as THREE from 'three';
 import { buildStudio, V } from './scene.js';
-import { createStreet, ground } from './street.js';
+import { createStreet } from './street.js';
+import { createLevels } from './levels.js';
+import { createWalk, ground } from './walk.js';
 import { applyLight, mergeStatic } from './light.js';
 import { createShop, SHOWCASES, spots } from './shop.js';
 import { createSayings } from './screen.js';
@@ -25,7 +27,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { fail('This browser cannot show 3D. Please open the page in a current version of Chrome, Safari, Edge or Firefox.'); throw e; }
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc3d2e4);
-const cam = new THREE.PerspectiveCamera(65, 1, .04, 60); cam.rotation.order = 'YXZ';
+const cam = new THREE.PerspectiveCamera(65, 1, .05, 130); cam.rotation.order = 'YXZ';
 
 const hand = createHand({ renderer, cam, still }), ball = hand.ball;
 const draw = () => { renderer.render(scene, cam); hand.render(); };
@@ -34,57 +36,31 @@ scene.add(S.root); ball.put(scene, S.eight, V); const dog = createDog({ scene, r
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
 const street = Promise.all([light, texReady]).then(() => createStreet({ loadTex: (u, a, b) => loose.load(u, a, undefined, b), stone: S.stone })).then(g => { scene.add(g); S.ends.push(g); S.street = g; }).catch(e => console.warn('street', e));
 
+let walk = null; const walking = createWalk({ renderer, loadTex: (u, a, b) => loose.load(u, a, undefined, b) }).catch(e => { console.warn('walk', e); return null; }); // the way round, down to the Cardo and back
+
 // ---------- state ----------
-const me = { x: -2.5, d: -7.55, yaw: .76, pitch: .17, eye: EYE };       // yaw 0 looks into the shop
+let ready = false;
+const me = { x: -2.5, d: -7.55, yaw: .76, pitch: .17, eye: EYE, lv: 0 };       // yaw 0 looks into the shop
 let sitAt = EYE, unzoom = false, focus = null, baseFov = 62; // focus: the showcase being browsed, with the piece in view
 let auto = null, touring = false, tourAt = 0, dwell = 0, dirty = true;
 const keys = new Set(), stick = { x: 0, y: 0 };
 
-// ---------- collision: a circle against wall segments ----------
-const segs = S.solids.filter(s => Math.hypot(s[2] - s[0], s[3] - s[1]) > .01);
-segs.push([-5.7, -8, 6, -8], [6, -8, 6, -5.2]);
+// ---------- where one can walk: the studio and the street, and the Cardo below ----------
+const maps = createLevels({ R, start: [-.7, -7.3] }), AREA = { x0: -66.8, d0: -20.4, c: .1, w: 1216, h: 368 };
+const { nearest, pos } = maps, here = () => maps.L[me.lv];
 function push(p) {
-  for (let it = 0; it < 4; it++) for (const s of (S.door.open < .55 ? [...segs, S.door.solid] : segs)) {
+  const lv = p.lv || 0; for (let it = 0; it < 4; it++) for (const s of (lv === 0 && S.door.open < .55 ? [...maps.L[0].segs, S.door.solid] : maps.L[lv].segs)) {
+    if (Math.min(s[0], s[2]) > p.x + R || Math.max(s[0], s[2]) < p.x - R || Math.min(s[1], s[3]) > p.d + R || Math.max(s[1], s[3]) < p.d - R) continue;
     const ax = s[0], ad = s[1], bx = s[2] - ax, bd = s[3] - ad, t = clamp(((p.x - ax) * bx + (p.d - ad) * bd) / (bx * bx + bd * bd), 0, 1);
     const dx = p.x - ax - bx * t, dd = p.d - ad - bd * t, L = Math.hypot(dx, dd);
     if (L < R && L > 1e-6) { p.x += dx / L * (R - L); p.d += dd / L * (R - L); }
   }
   return p;
 }
-function step(dx, dd) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dd) / .06)); for (let i = 0; i < n; i++) { me.x += dx / n; me.d += dd / n; push(me); } }
-
-// ---------- route finding on a small grid so taps and stops walk around the furniture ----------
-const G = { x0: -13.6, d0: -9.2, c: .1, w: 196, h: 142 }; let grid = null, room = null; // room: how far the nearest wall or furniture is
-const roomAt = (x, d) => { let m = 9; for (const s of segs) { const bx = s[2] - s[0], bd = s[3] - s[1], t = clamp(((x - s[0]) * bx + (d - s[1]) * bd) / (bx * bx + bd * bd), 0, 1); m = Math.min(m, Math.hypot(x - s[0] - bx * t, d - s[1] - bd * t)); } return m; };
-function buildGrid() {
-  const free = new Uint8Array(G.w * G.h), r = R + .015; room = new Float32Array(free.length);
-  for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) {
-    const c = j * G.w + i; room[c] = roomAt(G.x0 + i * G.c, G.d0 + j * G.c); free[c] = room[c] >= r ? 1 : 0;
-  }
-  // keep only what can be reached from the street
-  const start = cell(-.7, -7.3), seen = new Uint8Array(free.length), q = [start]; seen[start] = 1;
-  while (q.length) { const c = q.pop(); for (const o of [1, -1, G.w, -G.w]) { const n = c + o; if (n >= 0 && n < free.length && free[n] && !seen[n]) { seen[n] = 1; q.push(n); } } }
-  grid = seen;
-}
-const cell = (x, d) => clamp(Math.round((d - G.d0) / G.c), 0, G.h - 1) * G.w + clamp(Math.round((x - G.x0) / G.c), 0, G.w - 1);
-const pos = c => ({ x: G.x0 + (c % G.w) * G.c, d: G.d0 + Math.floor(c / G.w) * G.c });
-function nearest(x, d) { let b = -1, B = 1e9; for (let c = 0; c < grid.length; c++) if (grid[c]) { const p = pos(c), e = (p.x - x) ** 2 + (p.d - d) ** 2; if (e < B) { B = e; b = c; } } return b; }
-function route(x, d) {
-  const a = nearest(me.x, me.d), z = nearest(x, d), from = new Int32Array(grid.length).fill(-1), cost = new Float32Array(grid.length).fill(1e9), open = [[0, a]], zp = pos(z); cost[a] = 0;
-  while (open.length) {
-    let k = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[k][0]) k = i;
-    const [, c] = open.splice(k, 1)[0]; if (c === z) break;
-    for (const [o, w] of [[1, 1], [-1, 1], [G.w, 1], [-G.w, 1], [G.w + 1, 1.41], [G.w - 1, 1.41], [-G.w + 1, 1.41], [-G.w - 1, 1.41]]) {
-      const n = c + o; if (n < 0 || n >= grid.length || !grid[n]) continue; const e = cost[c] + w * (1 + 5 * Math.max(0, 1 - room[n] / .8) ** 2); // rather through the middle than along a wall
-      if (e < cost[n] - 1e-4) { cost[n] = e; from[n] = c; const p = pos(n); open.push([e + Math.hypot(p.x - zp.x, p.d - zp.d) / G.c, n]); }
-    }
-  }
-  const path = []; for (let c = z; c >= 0 && c !== a; c = from[c]) path.unshift(pos(c));
-  const out = []; let cur = { x: me.x, d: me.d };                // pull the string tight
-  const clear = (p, q, need) => { const n = Math.ceil(Math.hypot(q.x - p.x, q.d - p.d) / .05); for (let i = 1; i <= n; i++) { const c = cell(p.x + (q.x - p.x) * i / n, p.d + (q.d - p.d) * i / n); if (!grid[c] || room[c] < need) return false; } return true; };
-  for (let i = 0; i < path.length;) { let j = path.length - 1; const need = j => { let m = .55; for (let k = i; k <= j; k++) m = Math.min(m, room[cell(path[k].x, path[k].d)]); return m * .85; }; while (j > i && !clear(cur, path[j], need(j))) j--; out.push(path[j]); cur = path[j]; i = j + 1; }
-  if (out.length && roomAt(x, d) > R + .01 && Math.hypot(cur.x - x, cur.d - d) < .15) out[out.length - 1] = { x, d };
-  return curve([{ x: me.x, d: me.d }, ...out], roomAt).slice(1);
+function step(dx, dd) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dd) / .06)); for (let i = 0; i < n; i++) { const x = me.x, d = me.d; me.x += dx / n; me.d += dd / n; push(me); me.lv = maps.after(x, d, me.x, me.d, me.lv); } }
+function route(x, d, lv = 0) {
+  const out = maps.route(me, x, d, lv); let v = me.lv; const flat = out.every(p => p.lv === v), p = curve([{ x: me.x, d: me.d }, ...out], flat && out.length < 40 ? (x, d) => maps.quick(x, d, v) > .5 ? .5 : maps.roomAt(x, d, v) : (x, d) => Math.max(maps.quick(x, d, 0), 0) && Math.min(...[0, 1].map(l => maps.quick(x, d, l)).filter(q => q > .2), 1)).slice(1);
+  let a = me; for (const q of p) { v = maps.after(a.x, a.d, q.x, q.d, v); q.lv = v; a = q; } return p;
 }
 
 // ---------- places ----------
@@ -108,30 +84,46 @@ const places = [ // art: a click on the place opens it, like a click on the thin
   { ...at('Hadaya\u2019s Book', .95, 3.6, 1.24, .42, 4.5, 'Hadaya\u2019s Book, names and quotes, with the 8 Ball beside it', 1.4), art: 'book', zoom: 46, stay: 1 },
   at('Workshop counter', -.45, 3.95, -3.6, 1.25, 4.0, 'Look over the counter at the jewelers\u2019 benches'),
 ];
+const INSIDE = places.length; // from here on: the walk out of the door, round by the square, down to the Cardo and back. floor: the height one stands at
+const on = (name, lv, x, d, floor, tx, th, td, note, stay) => places.push({ ...at(name, x, d, tx, th - floor, td, note), lv, stay, far: 1 });
+on('By the Hurva', 0, 15.1, -7.0, -.3, 11.3, 2.1, -15.5, 'The small square by the Hurva, a few steps to the right of the front door');
+on('Over the Cardo', 0, 17.3, -4.75, -.37, 19.5, -1.2, 6, 'Under the arches: the Cardo runs below the street');
+on('Weaving shop', 0, 30.6, -7.1, -.58, 34.6, .9, -10.6, 'Prayer shawls and the weaving shop, across from the arches');
+on('Gate 4', 0, 45.4, -5.1, -.65, 48.6, -.2, -2.2, 'Gate 4, the stairs down to the Cardo');
+on('Cardo caf\u00e9', 1, 49.3, 2.7, -3.29, 50.6, -1.5, 6.1, 'The caf\u00e9 at the foot of the stairs');
+on('The Cardo', 1, 39.2, 2.6, -3.36, 20, -1.2, 5.6, 'The Cardo, the main street of Jerusalem in Roman and Byzantine times');
+on('Cardo mural', 1, 38.2, 8.3, -3.3, 42.1, -.6, 11.2, 'A painting of the Cardo as it may have looked, full of life');
+on('Hadaya from below', 1, 10.6, 4.4, -3.52, 4.9, -.9, 4.5, 'Hadaya\u2019s window, seen from the Cardo');
+on('Under the studio', 1, .4, 5.6, -3.6, -4.4, -1.9, 5.3, 'The passage right under the studio, with an exhibition on Jerusalem');
+on('Open Cardo', 1, -35.6, 7.7, -3.9, -47, -1.6, 6.2, 'The open part of the Cardo, with its columns');
+on('Old arches', 1, -53.6, 7.6, -4, -59, -1.7, 11.4, 'Old arches and walls at the end of the Cardo');
+on('Above the Cardo', 0, -50.5, -4.9, .56, -43, -2.6, 6.5, 'HaYehudim Street again, looking down on the columns');
+on('Garden steps', 0, -31, -6.1, .66, -33.4, 1.6, -11.6, 'Steps to rest on, on the way back to Hadaya');
 const nav = $('places');
-places.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.id = 'place-' + i; b.textContent = p.name; b.onclick = () => { stopTour(); go(p); }; nav.append(b); });
-function mark(p) { [...nav.children].forEach((b, i) => { const on = places[i] === p; b.toggleAttribute('aria-current', on); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: still ? 'auto' : 'smooth' }); }); }
+places.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.id = 'place-' + i; b.textContent = p.name; b.onclick = () => { stopTour(); go(p); }; nav.append(b); if (i === INSIDE) b.before(Object.assign(document.createElement('i'), { ariaHidden: 'true' })); });
+const buttons = [...nav.querySelectorAll('button')];
+function mark(p) { buttons.forEach((b, i) => { const on = places[i] === p; b.toggleAttribute('aria-current', on); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.clientWidth / 2, behavior: still ? 'auto' : 'smooth' }); }); }
 let noteT = 0; function say(t, d = 4.5) { $('note').textContent = t; $('note').classList.toggle('on', !!t); noteT = d; }
 
 // The front door stays shut. It opens only for a walk that goes through it (a click on the door, a place, the tour),
 // swings away from the visitor, and shuts behind them.
-const side = (d, x = 0) => d > S.door.d && x > -5.4 ? 1 : -1, CLEAR = .95;
+const side = (d, x = 0, lv = 0) => !lv && d > S.door.d && x > -5.4 && x < 5.5 ? 1 : -1, CLEAR = .95;
 function doorstep(p) {
-  const off = p.d - S.door.d, here = side(me.d, me.x); if (Math.abs(p.x - S.door.at[0]) > 1) return p;
+  const off = p.d - S.door.d, here = side(me.d, me.x, me.lv); if (p.lv || Math.abs(p.x - S.door.at[0]) > 1) return p;
   if (Math.abs(off) < .25) return { ...p, d: S.door.d + here * .25 };
   return side(p.d, p.x) !== here && Math.abs(off) < CLEAR ? { ...p, d: S.door.d + side(p.d) * CLEAR } : p;
 }
-function throughDoor() { const s = -side(me.d); go({ x: S.door.at[0], d: S.door.d + s * 1.05, yaw: s > 0 ? 0 : Math.PI, pitch: -.04 }); }
+function throughDoor() { const s = -side(me.d, me.x, me.lv); go({ x: S.door.at[0], d: S.door.d + s * 1.05, yaw: s > 0 ? 0 : Math.PI, pitch: -.04 }); }
 function moveDoor(dt) {
-  const dr = S.door, off = me.d - dr.d, ahead = !!auto && auto.path.some(q => side(q.d, q.x) !== side(me.d, me.x));
-  if (ahead && dr.open < .02) dr.way = -side(me.d, me.x);
-  const leaving = !!auto && auto.path.length > 0 && dr.open > 0 && side(me.d, me.x) === dr.way && Math.abs(off) < CLEAR - .1 && Math.abs(me.x - dr.at[0]) < 1.2;
+  const dr = S.door, off = me.d - dr.d, ahead = !!auto && auto.path.some(q => side(q.d, q.x, q.lv) !== side(me.d, me.x, me.lv));
+  if (ahead && dr.open < .02) dr.way = -side(me.d, me.x, me.lv);
+  const leaving = !!auto && auto.path.length > 0 && dr.open > 0 && side(me.d, me.x, me.lv) === dr.way && Math.abs(off) < CLEAR - .1 && Math.abs(me.x - dr.at[0]) < 1.2;
   dr.target = ahead && Math.hypot(off, me.x - dr.at[0]) < 2.2 || leaving ? 1 : 0;
   dr.open += clamp(dr.target - dr.open, -dt * 1.1, dt * 1.1); const o = dr.open; dr.group.rotation.y = dr.way * 1.62 * o * o * (3 - 2 * o);
 }
 
-let up_ = 0; const rise = () => up_ = ground(me.x, me.d); // the street climbs towards the square
-const VIEW = S.solids.filter(s => !s.low), SIGHTS = [...S.cases, ...S.arts].map(c => [c.at[0], c.at[2], c.n[0], c.n[1]]);
+const rise = () => ground(me.x, me.d, me.lv); // the street climbs towards the square, and stairs go down to the Cardo
+const SIGHTS = [...S.cases, ...S.arts].map(c => [c.at[0], c.at[2], c.n[0], c.n[1]]);
 function go(p) {
   if (p.art && !touring) return viewArt(S.arts.find(a => a.id === p.art), p.name);
   if (!p.ball) putBack(); bye();
@@ -139,15 +131,28 @@ function go(p) {
   p = doorstep(p);
   closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
   $('hint').classList.add('off'); mark(places.find(q => q.name === p.name) || null); if (p.note) say(p.note);
-  if (still) { me.x = p.x; me.d = p.d; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
-  sitAt = EYE; const path = route(p.x, p.d), all = [{ x: me.x, d: me.d }, ...path]; let left = 0; for (let i = 1; i < all.length; i++) left += Math.hypot(all[i].x - all[i - 1].x, all[i].d - all[i - 1].d);
-  const look = path.length && !(p.back && p.yaw !== undefined) ? along(all, { walls: VIEW, sights: SIGHTS, from: me.yaw, end: p.yaw, goal: p.goal }) : null; // stepping back keeps the eyes ahead
+  if (still) { me.x = p.x; me.d = p.d; me.lv = p.lv || 0; me.eye = p.eye || EYE; push(me); me.yaw = p.yaw ?? me.yaw; me.pitch = p.pitch ?? me.pitch; auto = null; sitAt = me.eye; if (p.done) p.done(); return; }
+  sitAt = EYE; let path = route(p.x, p.d, p.lv), all = [{ x: me.x, d: me.d }, ...path]; let left = 0; for (let i = 1; i < all.length; i++) left += Math.hypot(all[i].x - all[i - 1].x, all[i].d - all[i - 1].d);
+  if (left > 34 && !touring && !p.near) return leap(p, all); // far away: a short fade, and the last steps on foot
+  const look = path.length && !(p.back && p.yaw !== undefined) ? along(all, { walls: path.some(q => q.lv) || me.lv ? [...maps.L[0].view.filter(() => path.some(q => !q.lv)), ...maps.L[1].view] : maps.L[0].view, sights: SIGHTS, from: me.yaw, end: p.yaw, goal: p.goal }) : null; // stepping back keeps the eyes ahead
   auto = { path, look, left, yaw: p.yaw, pitch: p.pitch ?? -.04, eye: p.eye || EYE, v: 0, spin: 0, done: p.done };
 }
+let leaping = 0;
+function leap(p, all) {
+  let k = all.length - 1; for (let l = 0; k > 1 && l < 6.5; k--) l += Math.hypot(all[k].x - all[k - 1].x, all[k].d - all[k - 1].d);
+  const me0 = ++leaping, to = all[k], ahead = all[Math.min(all.length - 1, k + 8)], veil = $('veil'); auto = null; veil.classList.add('on'); const t0 = performance.now();
+  setTimeout(function wait() {
+    if (me0 !== leaping) return; if (!moved) { Object.assign(me, { x: to.x, d: to.d, lv: to.lv || 0, eye: EYE, yaw: yawTo(to.x, to.d, ahead.x, ahead.d), pitch: -.04 }); moved = true; }
+    if (walk && !walk.ready(me.x, me.d, me.lv) && performance.now() - t0 < 9000) return void setTimeout(wait, 80);
+    veil.classList.remove('on'); go({ ...p, near: 1 });
+  }, 380); let moved = false;
+}
+let tourEnd = INSIDE; // the tour of the studio, or the walk round the Cardo
 function tourNext() { const p = places[tourAt]; go({ ...p, done: () => { dwell = (still ? 5 : 3.2) + (p.stay ? 2 : 0); } }); mark(p); }
-function startTour() { touring = true; tourAt = 0; $('tour').textContent = 'Stop tour'; tourNext(); }
-function stopTour() { touring = false; dwell = 0; $('tour').textContent = 'Guided tour'; }
+function startTour(round) { touring = true; tourAt = round ? INSIDE : 0; tourEnd = round ? places.length : INSIDE; $(round ? 'round' : 'tour').textContent = round ? 'Stop walk' : 'Stop tour'; tourNext(); }
+function stopTour() { touring = false; dwell = 0; $('tour').textContent = 'Guided tour'; $('round').textContent = 'Cardo walk'; }
 $('tour').onclick = () => { if (touring) { stopTour(); auto = null; } else startTour(); };
+$('round').onclick = () => { const was = touring && tourEnd > INSIDE; if (touring) { stopTour(); auto = null; } if (!was) startTour(true); };
 
 // ---------- input ----------
 const photoBox = $('art');
@@ -172,7 +177,7 @@ canvasEl.addEventListener('wheel', e => { e.preventDefault(); if (focus) focus.h
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function pick(e) {
   const r = canvasEl.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, cam);
-  const o = ray.ray.origin, d = ray.ray.direction; let best = null, bt = 1e9;
+  const o = ray.ray.origin, d = ray.ray.direction; let best = null, bt = 1e9; if (me.lv) return onFloor(o, d);
   const arch = (S.nook.x - o.x) / d.x, passes = arch <= 0 || underArch(o.y + d.y * arch, -(o.z + d.z * arch)); // the wall around the Zoola
   const seatHit = () => { let b = null, B = 1e9; if (passes && (seat || Math.hypot(me.x - NOOK.at[0], me.d - NOOK.at[2]) < 6 && sees(o, V(...NOOK.at), 1))) for (const s of S.seats) if (s !== seat?.s) { const q = ray.intersectObject(s.body, true)[0]; if (q && q.distance < B) { B = q.distance; b = { seat: s }; } } return b; };
   if (seat && !passes) return seatHit();
@@ -190,17 +195,20 @@ function pick(e) {
   { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
   { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
   if (!best || best.nook) { const s = seatHit(); if (s) return s; }
-  if (d.y < -.01) { const t = (up_ - o.y) / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t < bt && t < 14 && open(o, x, dd)) best = { floor: { x, d: dd } }; }
-  return best;
+  return onFloor(o, d, bt) || best;
+}
+function onFloor(o, d, bt = 1e9) {
+  if (d.y < -.01) { let t = (rise() - o.y) / d.y; for (let i = 0; i < 6; i++) { const g = ground(o.x + d.x * t, -(o.z + d.z * t), me.lv); t += ((g - o.y) / d.y - t) * .8; } const x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t > 0 && t < bt && t < 18 && open(o, x, dd)) return { floor: { x, d: dd } }; }
+  return null;
 }
 function onBench(c, o, d) { // its round top, or the sign above it
   const f = c.flat, s = c.sign, t = (f.h - o.y) / d.y, x = o.x + d.x * t, dd = -(o.z + d.z * t); if (t > 0 && x < s.at[0] && Math.hypot(x - f.x, dd - c.at[2]) < f.r) return t;
   const q = (s.at[0] - o.x) / d.x; return q > 0 && Math.abs(o.y + d.y * q - s.at[1]) < s.hh / 2 && Math.abs(-(o.z + d.z * q) - s.at[2]) < s.w / 2 ? q : -1;
 }
 const underArch = (y, d) => { const n = S.nook, q = (d - n.d) / (n.w / 2); return Math.abs(q) < 1 && y < n.h1 - n.r + n.r * Math.sqrt(1 - q * q); };
-const crossing = (o, bx, bd) => S.solids.reduce((m, s) => { if (seat && s.nook) return m; const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
+const crossing = (o, bx, bd) => here().segs.reduce((m, s) => { if (seat && s.nook) return m; const ax = o.x, ad = -o.z, rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) return m; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; return u > .01 && v >= 0 && v <= 1 ? Math.min(m, u) : m; }, 9);
 const open = (o, x, d) => crossing(o, x, d) > .99; // nothing solid between the visitor and that bit of floor
-function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; if (seat && bx < S.nook.x) { const k = (S.nook.x - ax) / (bx - ax); if (!underArch(o.y + (p.y - o.y) * k, ad + (bd - ad) * k)) return false; } for (const s of S.solids) { if (s.low && p.y > .6 || seat && s.nook) continue; const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
+function sees(o, p, t) { const ax = o.x, ad = -o.z, bx = p.x, bd = -p.z; if (seat && bx < S.nook.x) { const k = (S.nook.x - ax) / (bx - ax); if (!underArch(o.y + (p.y - o.y) * k, ad + (bd - ad) * k)) return false; } for (const s of here().view) { if (s.low && p.y > .6 || seat && s.nook) continue; const rx = bx - ax, rd = bd - ad, sx = s[2] - s[0], sd = s[3] - s[1], q = rx * sd - rd * sx; if (Math.abs(q) < 1e-9) continue; const u = ((s[0] - ax) * sd - (s[1] - ad) * sx) / q, v = ((s[0] - ax) * rd - (s[1] - ad) * rx) / q; if (u > .02 && u < .93 && v > 0 && v < 1) return Math.hypot(rx, rd) * (1 - u) < .75; } return true; }
 // where a point (relative to the case centre) falls in the case picture, and back
 const caseUV = (c, h) => [.5 + (h.x * -c.n[1] + h.z * -c.n[0]) / c.w, .5 - h.y / c.hh];
 const casePoint = (c, [u, v]) => new THREE.Vector3((u - .5) * c.w * -c.n[1], (.5 - v) * c.hh, (u - .5) * c.w * -c.n[0]).add(V(...c.at));
@@ -269,7 +277,7 @@ $('sitview').onclick = () => { if (!seat?.s) return; sitView = sitView === 'stud
 // back out into the studio, stepping backwards, with the Zoola still in view
 $('situp').onclick = () => { stopTour(); go({ ...places.find(p => p.name === 'Zoola'), back: 1 }); canvasEl.focus({ preventScroll: true }); };
 // what a click cannot reach from where the visitor is
-const outOfReach = t => t === 'cookie' ? !dog.here : t === 'eight' ? ball.away : S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
+const outOfReach = t => me.lv ? true : t === 'cookie' ? !dog.here : t === 'eight' ? ball.away : S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
 function viewArt(a, name = '') {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
@@ -335,7 +343,7 @@ $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
   for (const { a, b } of badges) {
     const dx = me.x - a.at[0], dd = me.d - a.at[2], l = Math.hypot(dx, dd); let q = null;
-    if (!focus && !touring && !auto && !(seat?.t < 1) && l < 3.4 && side(me.d, me.x) === side(a.at[2], a.at[0]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
+    if (!focus && !touring && !auto && !(seat?.t < 1) && l < 3.4 && !me.lv && side(me.d, me.x, me.lv) === side(a.at[2], a.at[0]) && (dx * a.n[0] + dd * a.n[1]) / l > .16 && sees(cam.position, V(...a.at), l)) q = toStage(casePoint(a, [.5, 1.14]));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
@@ -348,8 +356,8 @@ const arrow = (() => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); return m;
 })();
-function aim(f) { const dx = f.x - me.x, dd = f.d - me.d, k = clamp(.2 + .07 * Math.hypot(dx, dd), .28, .7); arrow.position.copy(V(f.x, f.d < -4.95 ? -.028 : .012, f.d)); arrow.rotation.set(-Math.PI / 2, -Math.atan2(dx, dd), 0); arrow.scale.set(k, k * 1.75, 1); } // drawn long, because it is seen at a slant
-const walkable = f => { const p = pos(nearest(f.x, f.d)); return Math.hypot(p.x - f.x, p.d - f.d) < .22; };
+function aim(f) { const dx = f.x - me.x, dd = f.d - me.d, k = clamp(.2 + .07 * Math.hypot(dx, dd), .28, .7); arrow.position.copy(V(f.x, ground(f.x, f.d, me.lv) + (me.lv || f.d < -4.95 || f.x < -6.5 || f.x > 5.5 ? -.028 : .012), f.d)); arrow.rotation.set(-Math.PI / 2, -Math.atan2(dx, dd), 0); arrow.scale.set(k, k * 1.75, 1); } // drawn long, because it is seen at a slant
+const walkable = f => { const p = pos(nearest(f.x, f.d, me.lv)); return Math.hypot(p.x - f.x, p.d - f.d) < .22; };
 function glowArrow(dt) {
   if (mouse && !drag && !auto && ++tick % 8 === 0) hover();           // the view can move under a resting pointer
   flash = Math.max(0, flash - dt / 1.1); const on = spot && $('pup').hidden && !auto && !drag && !focus && !touring, want = Math.max(on ? .85 : 0, Math.min(1, flash * 1.6)), m = arrow.material;
@@ -379,14 +387,14 @@ function overlay() {
 }
 function hover() {
   { const b = !!mouse && ball.hit(mouse); ball.hot(b); if (b) { spot = hot = null; canvasEl.style.cursor = 'pointer'; return; } }
-  const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
+  const h = ready && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
   const near = focus?.kase; // close to an object, only what a click would open lights up
   hot = !h ? null : h.eight ? 'eight' : h.cookie ? 'cookie' : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
   if (near && !focus.art) shop.hot(h && h.kase === near ? shop.hit(...h.uv, near.hh / near.w) : null);
   canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
-  const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
+  const h = ready && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
   if (h.cookie) return $('pup').hidden ? meet() : bye();
   if (h.eight) return grab();
   if (h.door) return throughDoor();
@@ -399,7 +407,7 @@ function click(e) {
   if (focus && h.kase && h.kase === focus.kase) { const p = shop.hit(...h.uv, h.kase.hh / h.kase.w); if (p) shop.pick(p); return; }
   if (h.kase && SHOWCASES[h.kase.id]) return go(places.find(p => p.kase === h.kase.id));
   if (h.kase) { const c = h.kase, k = innerWidth < innerHeight ? 1.05 : .95, x = c.at[0] + c.n[0] * k, d = c.at[2] + c.n[1] * k, q = pos(nearest(x, d)); go({ ...at('', q.x, q.d, c.at[0], c.at[1], c.at[2], c.label) }); }
-  else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d, ball: ball.on }); aim(f); flash = 1; }
+  else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d, me.lv)); go({ x: f.x, d: f.d, lv: me.lv, ball: ball.on }); aim(f); flash = 1; }
 }
 let photoAt = 0; // a tap that opens the photo also sends a click to the backdrop just after; ignore that one
 function openPhoto(a) { putBack(); bye(); auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
@@ -417,7 +425,7 @@ if (!document.fullscreenEnabled) $('full').hidden = true;
 
 // ---------- loop ----------
 let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0;
-function size() { const w = canvasEl.parentElement.clientWidth || 1, h = canvasEl.parentElement.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; baseFov = cam.aspect < .8 ? 74 : 62; if (!focus) cam.fov = baseFov; cam.updateProjectionMatrix(); if (grid) { hand.update(0); draw(); } }
+function size() { const w = canvasEl.parentElement.clientWidth || 1, h = canvasEl.parentElement.clientHeight || 1; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; baseFov = cam.aspect < .8 ? 74 : 62; if (!focus) cam.fov = baseFov; cam.updateProjectionMatrix(); if (ready) { hand.update(0); draw(); } }
 new ResizeObserver(size).observe(canvasEl.parentElement); size();
 const turn = (a, b, k) => { let e = (b - a) % (2 * Math.PI); if (e > Math.PI) e -= 2 * Math.PI; if (e < -Math.PI) e += 2 * Math.PI; return a + e * k; };
 let bob = 0;
@@ -432,20 +440,21 @@ function update(dt) {
     const off = aim === undefined ? 0 : wrap(aim - me.yaw), end = a.yaw === undefined || !a.look ? 1 : clamp(1 - a.left / 1.5, 0, 1), tilt = -.04 + (a.pitch + .04) * end * end * (3 - 2 * end);
     me.yaw += ease(a, off, dt); me.pitch += (tilt - me.pitch) * (1 - Math.exp(-dt * 3.2));
     if (a.path.length) {
-      const waits = S.door.open < .55 && Math.hypot(me.x - S.door.at[0], me.d - S.door.d) < 1.05 && a.path.some(q => side(q.d, q.x) !== side(me.d, me.x)); // let the door open first
+      const waits = S.door.open < .55 && Math.hypot(me.x - S.door.at[0], me.d - S.door.d) < 1.05 && a.path.some(q => side(q.d, q.x, q.lv) !== side(me.d, me.x, me.lv)); // let the door open first
       a.v = waits ? 0 : pace(a.v, a.left, off, a.look ? Math.abs(a.look.at(here + .3) - a.look.at(here)) / .3 : 0, dt); moving = a.v / 1.35;
-      for (let m = a.v * dt; m > 0 && a.path.length;) { const t = a.path[0], dx = t.x - me.x, dd = t.d - me.d, l = Math.hypot(dx, dd); if (l <= m) { me.x = t.x; me.d = t.d; a.path.shift(); m -= l; a.left -= l; } else { me.x += dx / l * m; me.d += dd / l * m; a.left -= m; m = 0; } }
+      for (let m = a.v * dt; m > 0 && a.path.length;) { const t = a.path[0], dx = t.x - me.x, dd = t.d - me.d, l = Math.hypot(dx, dd); if (l <= m) { me.x = t.x; me.d = t.d; me.lv = t.lv || 0; a.path.shift(); m -= l; a.left -= l; } else { me.x += dx / l * m; me.d += dd / l * m; a.left -= m; m = 0; } }
     } else if (a.yaw === undefined || Math.abs(off) < .006 && Math.abs(a.spin) < .03 && Math.abs(a.pitch - me.pitch) < .02) { sitAt = a.eye; auto = null; a.done?.(); }
   }
   { const near = auto ? !auto.path.length || auto.left < .9 : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
   turnStory(dt); moveBooks(dt); if (framing) lookAtCookie(dt); else if (!$('pup').hidden) {} else if (focus && !focus.held) lookAtCase(dt); else if (!focus && touring && (!auto || auto.left < 1) && places[tourAt].zoom) { cam.fov += (places[tourAt].zoom * baseFov / 62 - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 2.2)); unzoom = true; cam.updateProjectionMatrix(); } else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
-  if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
+  if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < tourEnd) tourNext(); else if (tourEnd > INSIDE) { stopTour(); go({ ...places[0], near: 1, note: 'Back at Hadaya. Come in!' }); } else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   moveDoor(dt);
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y + rise(), me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt);
+  scene.background.setHex(me.lv && me.x < 3 && me.x > -15.5 ? 0x4a4238 : 0xc3d2e4); S.root.visible = !me.lv; S.cardo.visible = !me.lv && me.d > -2 && me.x > -6; for (const o of S.ends) o.visible = !me.lv && outside(); walk?.update(me, z => !!me.lv || !z.lv && outside() && (me.d < -5 || me.x < -6.5 || me.x > 5.5 || z.d1 < -2), auto?.path.length ? [auto.path[auto.path.length - 1]] : []); cam.position.copy(V(me.x, y + rise(), me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt);
 }
+const outside = () => me.d < 0 || me.x < -6.5 || me.x > 5.5;
 let last = 0;
 function frame(t) {
   const raw = (t - last) / 1000; last = t; update(Math.min(.05, raw));
@@ -454,8 +463,8 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 const [bytes] = await Promise.all([light, texReady]);
-applyLight(S.root, bytes); S.books.settle(); S.east.settle(); mergeStatic(S.root, [S.door.group, S.story, S.east]); buildGrid(); mark(places[0]);
+applyLight(S.root, bytes); S.books.settle(); mergeStatic(S.root, [S.door.group, S.story]); walk = await walking; if (walk) scene.add(walk.group); maps.build({ G: AREA, gates: walk?.gates, segs: [[...S.solids, [-5.7, -8, 2.2, -8], ...(walk ? walk.solids[0] : [[-13.64, -2.62, -13.64, -8.25], [2.2, -8.2, 2.2, -5.2]])], walk ? walk.solids[1] : []] }); ready = true; mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
 setTimeout(() => dog.load().catch(() => {}), 1200); // the room comes first
-window.studio = { street, dog, cam, sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
+window.studio = { street, get walk() { return walk; }, dog, cam, sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, maps, grid: maps.grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

@@ -14,12 +14,13 @@ const BINS = 48, BIN = 2 * PI / BINS;
 // end: where they should be on arrival, or undefined. goal: the [x, d] looked at there
 export function gaze(p, { walls, sights, from, end, goal }) {
   const at = [0]; for (let i = 1; i < p.length; i++) at.push(at[i - 1] + hypot(p[i].x - p[i - 1].x, p[i].d - p[i - 1].d));
-  const S = at[at.length - 1], n = max(2, min(80, ceil(S / .2) + 1)), pick = s => { let i = 1; while (i < p.length - 1 && at[i] < s) i++; const a = p[i - 1], b = p[i] || a, k = clamp((s - at[i - 1]) / (at[i] - at[i - 1] || 1), 0, 1); return [a.x + (b.x - a.x) * k, a.d + (b.d - a.d) * k]; };
-  const see = (x, d, vx, vd, far) => { let m = far; for (const s of walls) { const sx = s[2] - s[0], sd = s[3] - s[1], k = vx * sd - vd * sx; if (abs(k) < 1e-9) continue; const u = ((s[0] - x) * sd - (s[1] - d) * sx) / k; if (u <= .01 || u >= m) continue; const v = ((s[0] - x) * vd - (s[1] - d) * vx) / k; if (v >= 0 && v <= 1) m = u; } return m; };
+  const S = at[at.length - 1], n = max(2, min(260, ceil(S / .2) + 1)), pick = s => { let i = 1; while (i < p.length - 1 && at[i] < s) i++; const a = p[i - 1], b = p[i] || a, k = clamp((s - at[i - 1]) / (at[i] - at[i - 1] || 1), 0, 1); return [a.x + (b.x - a.x) * k, a.d + (b.d - a.d) * k]; };
+  const see = (x, d, vx, vd, far) => { let m = far; for (const s of close) { const sx = s[2] - s[0], sd = s[3] - s[1], k = vx * sd - vd * sx; if (abs(k) < 1e-9) continue; const u = ((s[0] - x) * sd - (s[1] - d) * sx) / k; if (u <= .01 || u >= m) continue; const v = ((s[0] - x) * vd - (s[1] - d) * vx) / k; if (v >= 0 && v <= 1) m = u; } return m; };
+  let close = walls; const nigh = (x, d) => walls.filter(s => max(s[0], s[2]) > x - 9 && min(s[0], s[2]) < x + 9 && max(s[1], s[3]) > d - 9 && min(s[1], s[3]) < d + 9);
   const cost = [], came = [], step = S / (n - 1) || .2, turn = 3 * .2 / max(step, .08); let last = null, ahead = from;
   for (let i = 0; i < n; i++) {
-    const [x, d] = pick(i * step), [ax, ad] = pick(min(S, i * step + .9)); if (hypot(ax - x, ad - d) > .12) ahead = atan2(ax - x, ad - d);
-    const wall = Array.from({ length: BINS }, (_, b) => clamp((2.4 - see(x, d, sin(b * BIN), cos(b * BIN), 9)) / 2.4, 0, 1) ** 2), c = new Float64Array(BINS);
+    const [x, d] = pick(i * step); if (walls.length > 60) close = nigh(x, d); const [ax, ad] = pick(min(S, i * step + .9)); if (hypot(ax - x, ad - d) > .12) ahead = atan2(ax - x, ad - d);
+    const wall = Array.from({ length: BINS }, (_, b) => clamp((2.4 - see(x, d, sin(b * BIN), cos(b * BIN), 2.4)) / 2.4, 0, 1) ** 2), c = new Float64Array(BINS);
     const pulls = []; for (const [sx, sd, nx, nd] of sights) { const vx = sx - x, vd = sd - d, l = hypot(vx, vd); if (l < .7 || l > 3.4 || -(vx * nx + vd * nd) / l < .35) continue; if (see(x, d, vx / l, vd / l, l + 1) > l - .3) pulls.push([atan2(vx, vd), .4]); }
     if (goal) { const vx = goal[0] - x, vd = goal[1] - d, l = hypot(vx, vd); if (l > .2 && l < 6 && see(x, d, vx / l, vd / l, l + 1) > l - .5) pulls.push([atan2(vx, vd), 1.1]); }
     for (let b = 0; b < BINS; b++) {
@@ -39,5 +40,5 @@ export function gaze(p, { walls, sights, from, end, goal }) {
 // Eyes and feet with some weight to them: they start and stop softly
 export const TURN = 1.3, PACE = 1.35;
 export function ease(o, off, dt, w = 4.6) { const n = ceil(dt / .017) || 1, h = dt / n; let e = off, go = 0; for (let i = 0; i < n; i++) { o.spin = clamp(o.spin + (w * w * e - 2 * w * o.spin) * h, -TURN, TURN); e -= o.spin * h; go += o.spin * h; } return go; }
-export const pace = (v, left, off, bend, dt) => min(v + dt * 1.5, PACE * clamp(1.7 - abs(off) * 1.5, 0, 1), 1.15 / max(.1, bend), .06 + sqrt(1.5 * left));
+export const pace = (v, left, off, bend, dt) => min(v + dt * 1.5, (PACE + .85 * clamp((left - 7) / 15, 0, 1)) * clamp(1.7 - abs(off) * 1.5, 0, 1), 1.15 / max(.1, bend), .06 + sqrt(1.5 * left));
 export { near };
