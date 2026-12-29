@@ -6,7 +6,7 @@ await p.evaluate(()=>{window.requestAnimationFrame=()=>0;window.now=0;window.run
  window.phase=f=>{const B=studio.glow.BEAT;let n=Math.round(((f*B-now%B)+2*B)%B*30);run(n+Math.round(B*30))};window.on=()=>Object.fromEntries(studio.glow.list.map(l=>[l.target.id||(l.target.src?(l.target.src.includes('draw')?'drawing':'photo'):l.target),+l.on.value.toFixed(2)]));
  window.put=(x,d,tx,h,td)=>{Object.assign(studio.me,{x,d,yaw:Math.atan2(tx-x,td-d),pitch:Math.atan2(h-1.6,Math.hypot(tx-x,td-d))})}});
 const box=await p.$('#view').then(e=>e.boundingBox()),shot=f=>p.screenshot({path:`${out}/${name}-${f}.png`,scale:'css'}),still=o.reducedMotion=='reduce';let q;
-await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>on());ok(Object.keys(q).length==23,'23 lights',q);
+await p.evaluate(()=>phase(.04));q=await p.evaluate(()=>on());ok(Object.keys(q).length==24,'24 lights',q);
 const seats=q=>{const {left,right,...r}=q;ok(left===0&&right===0,'seats are dark from afar',[left,right]);return Object.values(r)};
 if(still){ok(seats(q).every(v=>v>.2&&v<.5),'steady',q);const a=JSON.stringify(q);await p.evaluate(()=>phase(.5));ok(a==JSON.stringify(await p.evaluate(()=>on())),'no blinking',0)}
 else{ok(Object.values(q).every(v=>v<.1),'dark between swells',q);await p.evaluate(()=>phase(.53));q=await p.evaluate(()=>on());ok(seats(q).every(v=>v>.4&&v<.7),'swell',q);

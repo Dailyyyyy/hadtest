@@ -130,7 +130,7 @@ function moveDoor(dt) {
 const VIEW = S.solids.filter(s => !s.low), SIGHTS = [...S.cases, ...S.arts].map(c => [c.at[0], c.at[2], c.n[0], c.n[1]]);
 function go(p) {
   if (p.art && !touring) return viewArt(S.arts.find(a => a.id === p.art), p.name);
-  if (!p.ball) putBack();
+  if (!p.ball) putBack(); bye();
   if (seat) return standUp(() => go(p));
   p = doorstep(p);
   closeArt(); shop.close(); if (p.kase && !touring) { const d = p.done; p = { ...p, done: () => { d?.(); shop.open(p.kase); } }; }
@@ -148,9 +148,9 @@ $('tour').onclick = () => { if (touring) { stopTour(); auto = null; } else start
 // ---------- input ----------
 const photoBox = $('art');
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'sl', KeyD: 'sr' };
-const takeOver = () => { auto = null; closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
+const takeOver = () => { auto = null; bye(); closeArt(); shop.close(); if (touring) stopTour(); mark(null); $('hint').classList.add('off'); };
 addEventListener('keydown', e => { if (!photoBox.hidden || book.isOpen) return; const k = KEY[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return; if (e.target.closest && e.target.closest('#shop,#sayings,#screen')) return; if (e.target.closest && e.target.closest('nav') && /Arrow(Left|Right)/.test(e.code)) return; keys.add(k); takeOver(); e.preventDefault(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else if (seat) standUp(); else if (ball.on) putBack(); else closeArt(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (book.isOpen) book.close(); else if (sayings.isOpen) sayings.closeList(); else if (sayings.item) sayings.stop(); else if (seat) standUp(); else if (ball.on) putBack(); else if (!$('pup').hidden) bye(); else closeArt(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); }); addEventListener('blur', () => keys.clear());
 let drag = null;
 canvasEl.addEventListener('pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, ball: ball.hit(e) }; try { canvasEl.setPointerCapture(e.pointerId); } catch {} });
@@ -158,7 +158,7 @@ canvasEl.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') { mouse = { clientX: e.clientX, clientY: e.clientY }; hover(); } return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   if (drag.ball) { ball.pull(dx, dy); if (drag.moved > 160) { drag.moved = 7; ball.shake(); } return; } // shaken by hand
-  if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; if (seat) seat.look = null; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
+  if (drag.moved > 6) { if (auto || touring) takeOver(); if (focus) focus.held = true; framing = false; if (seat) seat.look = null; $('hint').classList.add('off'); const k = cam.fov * Math.PI / 180 / innerHeight; me.yaw -= dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); }
 });
 const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.moved <= 6 && e.type === 'pointerup', onBall = drag.ball; drag = null; if (tap) onBall ? ball.shake() : click(e); };
 canvasEl.addEventListener('pointerup', up); canvasEl.addEventListener('pointercancel', up);
@@ -180,6 +180,7 @@ function pick(e) {
     const n = new THREE.Vector3(a.n[0], 0, -a.n[1]), p = V(...a.at), dn = d.dot(n); if (dn >= -.05) continue; const t = p.clone().sub(o).dot(n) / dn; if (t <= 0 || t > bt) continue;
     const h = o.clone().addScaledVector(d, t).sub(p); if (Math.abs(h.y) < a.hh / 2 && Math.hypot(h.x, h.z) < a.w / 2 && sees(o, p, t)) { best = { photo: a }; bt = t; }
   }
+  if (!ball.on) { const t = dog.hit(ray.ray); if (t > 0 && t < bt && sees(o, V(S.cookie.x, .1, S.cookie.d), t)) { best = { cookie: 1 }; bt = t; } }
   if (!seat && !ball.on) { const p = V(...S.eight.at), t = p.clone().sub(o).dot(d), r = S.eight.s / 2 + Math.min(.05, t * .012); if (t > 0 && t < bt && t < 5 && ray.ray.distanceSqToPoint(p) < r * r && sees(o, p, t)) { best = { eight: 1 }; bt = t; } }
   { const t = (-S.door.d - o.z) / d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t > 0 && t < bt && t < 5 && S.door.open < .3 && Math.abs(x - S.door.at[0]) < S.door.w / 2 && y > 0 && y < S.door.h) { best = { door: 1 }; bt = t; } }
   { const t = (NOOK.at[0] - o.x) / d.x, y = o.y + d.y * t, dd = -(o.z + d.z * t); if (me.x < 1.3 && t > 0 && t < bt && t < 6 && Math.abs(dd - NOOK.at[2]) < NOOK.w / 2 && y > .1 && y < 1.15 && sees(o, V(...NOOK.at), t)) { best = { nook: 1 }; bt = t; } }
@@ -210,24 +211,25 @@ const badges = S.arts.map(a => {
 // two more, that take the visitor somewhere: through the front door, and into the window seat
 const NOOK = { at: [1.84, .72, 3.62], w: 1.5 }, sit = () => go(places.find(p => p.name === 'Zoola window'));
 const chair = '<path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M4 11h2v4h12v-4h2v7H4zM6 18v2M18 18v2"/>';
-const ways = [...S.seats.map(s => ['seat-' + s.id, `Sit on the ${s.id} seat`, () => sitDown(s), chair]), ['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['eight', 'Take the 8 Ball', () => grab(), '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.8" r="2"/><circle cx="12" cy="14.2" r="2.4"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
+const ways = [...S.seats.map(s => ['seat-' + s.id, `Sit on the ${s.id} seat`, () => sitDown(s), chair]), ['door', 'Open the door', throughDoor, '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12v1"/>'], ['eight', 'Take the 8 Ball', () => grab(), '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.8" r="2"/><circle cx="12" cy="14.2" r="2.4"/>'], ['cookie', 'Meet Cookie', () => meet(), '<ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><circle cx="5" cy="10.5" r="1.6"/><circle cx="9.4" cy="6.4" r="1.6"/><circle cx="14.6" cy="6.4" r="1.6"/><circle cx="19" cy="10.5" r="1.6"/>'], ['zoola', 'Sit in the Zoola window', sit, '<path d="M5 12h13M12 5l7 7-7 7"/>']].map(([id, label, act, icon]) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'badge'; b.id = 'to-' + id; b.hidden = true; b.title = label; b.setAttribute('aria-label', label);
   b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
   b.onclick = () => { if (touring) stopTour(); act(); if (id !== 'eight') canvasEl.focus({ preventScroll: true }); }; $('stage').insertBefore(b, $('cap')); return { id, b };
 });
+const ABOVE = [S.cookie.x - .13, .01, S.cookie.d - .4]; // his button is on the floor before his paws
 const OVER = [S.eight.at[0], S.eight.at[1] + .19, S.eight.at[2]];
 function showWays() {
   const free = !focus && !touring && !auto && !seat;
   for (const { id, b } of ways) {
-    const place = S.seats.find(s => id === 'seat-' + s.id), at = id === 'eight' ? OVER : id === 'door' ? S.door.at : place ? place.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
-    if (free && (id === 'eight' ? !ball.away && l < 3.4 && sees(cam.position, V(...at), l) : id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : place ? me.x >= 1.3 && l < 1.6 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
+    const place = S.seats.find(s => id === 'seat-' + s.id), at = id === 'eight' ? OVER : id === 'cookie' ? ABOVE : id === 'door' ? S.door.at : place ? place.at : NOOK.at, l = Math.hypot(me.x - at[0], me.d - at[2]); let q = null;
+    if (free && (id === 'cookie' ? dog.here && l < 3.4 && sees(cam.position, V(...at), l) : id === 'eight' ? !ball.away && l < 3.4 && sees(cam.position, V(...at), l) : id === 'door' ? l < 3.6 && Math.abs(me.d - S.door.d) > .15 : place ? me.x >= 1.3 && l < 1.6 : me.x < 1.3 && l < 5 && sees(cam.position, V(...at), l))) q = toStage(V(...at));
     b.hidden = !q; if (q) b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
   }
 }
 // Everything clickable has a light in it. The buttons beside an object light it up too
-const glow = createGlow({ scene, S, still }); let hot = null, over = null;
+const glow = createGlow({ scene, S, still, dog }); let hot = null, over = null;
 const lights = (b, of) => { for (const t of ['pointerenter', 'focus']) b.addEventListener(t, e => { if (e.pointerType !== 'touch') over = of(); }); for (const t of ['pointerleave', 'blur', 'click']) b.addEventListener(t, () => { over = null; }); };
-badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' || id === 'eight' ? id : S.seats.find(s => id === 'seat-' + s.id) || 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
+badges.forEach(({ a, b }) => lights(b, () => a)); ways.forEach(({ id, b }) => lights(b, () => id === 'door' || id === 'eight' || id === 'cookie' ? id : S.seats.find(s => id === 'seat-' + s.id) || 'nook')); lights($('tag'), () => S.cases.find(c => c.id === tagged));
 let tagged = null;
 // ---------- sitting in the Zoola: under the arch and onto a seat, with the studio on one side and the window on the other ----------
 let seat = null; // { s: the seat, or null while getting up, t: 0 to 1 on the way, from, to, look: where the eyes turn, view }
@@ -258,7 +260,7 @@ $('sitview').onclick = () => { if (!seat?.s) return; sitView = sitView === 'stud
 // back out into the studio, stepping backwards, with the Zoola still in view
 $('situp').onclick = () => { stopTour(); go({ ...places.find(p => p.name === 'Zoola'), back: 1 }); canvasEl.focus({ preventScroll: true }); };
 // what a click cannot reach from where the visitor is
-const outOfReach = t => t === 'eight' ? ball.away : S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
+const outOfReach = t => t === 'cookie' ? !dog.here : t === 'eight' ? ball.away : S.seats.includes(t) ? t === seat?.s || seat?.s === null || !seat && Math.hypot(me.x - t.at[0], me.d - t.at[2]) > 3.2 : t === 'nook' && me.x >= 1.3;
 function viewArt(a, name = '') {
   if (a.sayings && !still) sayings.prepare();
   if (touring) stopTour(); const q = pos(nearest(...a.from));
@@ -284,7 +286,7 @@ function storyButtons() {
 const BOOK = { app: 'https://apps.apple.com/us/app/hadayas-book/id6846454837' };
 const ballBar = () => { $('eight').hidden = false; $('ballshake').textContent = 'Shake the ball'; $('ballsaid').textContent = ''; $('ballshake').focus({ preventScroll: true }); };
 // taken from the chest beside the books: it comes up right where the visitor stands
-function grab() { if (touring) stopTour(); auto = null; keys.clear(); closeArt(); shop.close(); cam.updateMatrixWorld(); hot = over = null; ball.show(); book.load(); ballBar(); say('Shake the 8 Ball for a quote from Hadaya\u2019s Book'); }
+function grab() { if (touring) stopTour(); auto = null; bye(); keys.clear(); closeArt(); shop.close(); cam.updateMatrixWorld(); hot = over = null; ball.show(); book.load(); ballBar(); say('Shake the 8 Ball for a quote from Hadaya\u2019s Book'); }
 let rising = false; // the 8 Ball was chosen in the book: the book goes home first, then the visitor steps back into the room with the ball
 const book = createBook({ still, hand, onQuote: q => ball.give(q),
   onBall: () => { const b = $('book'); rising = true; ball.show([b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2]); book.close(); },
@@ -305,6 +307,20 @@ $('caphear').onclick = () => {
   if (!voice) { voice = new Audio(STORY.sound); const show = () => { $('caphear').textContent = voice.paused ? 'Hear Baruch, 2001' : 'Stop the recording'; }; for (const t of ['play', 'pause', 'ended']) voice.addEventListener(t, show); }
   if (voice.paused) { voice.currentTime = 0; voice.play().catch(() => say('The recording could not be played here')); } else hush();
 };
+// Cookie: the visitor comes over and bends down to him, and his box from the Team Hadaya page opens
+function meet() {
+  if (touring) stopTour(); const c = S.cookie, l = Math.hypot(me.x - c.x, me.d - c.d), stay = !seat && l > .75 && l < 1.5 && me.d < c.d && sees(cam.position, V(c.x, .1, c.d), l), q = stay ? me : pos(nearest(1.0, 3.1));
+  go({ ...at('', q.x, q.d, c.x, .1, c.d, '', 1.2), done: () => { framing = true; $('note').classList.remove('on'); $('pup').hidden = false; $('pupclose').focus({ preventScroll: true }); hover(); } });
+}
+// he fills the part of the view that his box leaves free: above it, or beside it on a phone held sideways
+let framing = false;
+function lookAtCookie(dt) {
+  const c = S.cookie, W = canvasEl.clientWidth, H = canvasEl.clientHeight, b = $('pup'), beside = innerHeight <= 480, l = beside ? b.offsetLeft + b.offsetWidth : 0, w = W - l, h = beside ? H : b.offsetTop, dx = c.x - me.x, dd = c.d - me.d, flat = Math.hypot(dx, dd), D = Math.hypot(flat, me.eye - .1);
+  const f = clamp(Math.max(.62 * H / h, .56 * H / w) / D, .3, 1.3), z = Math.min(f / 2, Math.tan(baseFov * Math.PI / 360)), k = still ? 1 : 1 - Math.exp(-dt * 4), pitch = Math.atan2(.1 - me.eye, flat) + Math.atan((h / 2 / H * 2 - 1) * z), yaw = Math.atan2(dx, dd) - Math.atan((l + w / 2 - W / 2) / (H / 2) * z / Math.cos(pitch));
+  me.yaw = turn(me.yaw, yaw, k); me.pitch += (pitch - me.pitch) * k; cam.fov += (Math.atan(z) * 360 / Math.PI - cam.fov) * k; cam.updateProjectionMatrix();
+}
+function bye() { if ($('pup').hidden) return; framing = false; unzoom = true; const had = $('pup').contains(document.activeElement); $('pup').hidden = true; sitAt = EYE; if (had) canvasEl.focus({ preventScroll: true }); }
+$('pupclose').onclick = bye;
 function closeArt() { if (!focus?.art) return; hush(); book.close(); const had = $('cap').contains(document.activeElement) || $('sayings').contains(document.activeElement); sitAt = EYE; focus = null; sayings.stop(); sayings.closeList(); unzoom = true; $('cap').hidden = true; if (had) canvasEl.focus({ preventScroll: true }); hover(); }
 $('capclose').onclick = () => sayings.item ? sayings.stop() : closeArt();
 function showBadges() {
@@ -327,7 +343,7 @@ function aim(f) { const dx = f.x - me.x, dd = f.d - me.d, k = clamp(.2 + .07 * M
 const walkable = f => { const p = pos(nearest(f.x, f.d)); return Math.hypot(p.x - f.x, p.d - f.d) < .22; };
 function glowArrow(dt) {
   if (mouse && !drag && !auto && ++tick % 8 === 0) hover();           // the view can move under a resting pointer
-  flash = Math.max(0, flash - dt / 1.1); const on = spot && !auto && !drag && !focus && !touring, want = Math.max(on ? .85 : 0, Math.min(1, flash * 1.6)), m = arrow.material;
+  flash = Math.max(0, flash - dt / 1.1); const on = spot && $('pup').hidden && !auto && !drag && !focus && !touring, want = Math.max(on ? .85 : 0, Math.min(1, flash * 1.6)), m = arrow.material;
   m.opacity = still ? want : m.opacity + (want - m.opacity) * (1 - Math.exp(-dt * (want > m.opacity ? 11 : 8))); arrow.visible = m.opacity > .01;
 }
 let twist = 0; // 0: the framed story hangs upright, 1: it lies on its side and is the video's screen
@@ -356,12 +372,13 @@ function hover() {
   { const b = !!mouse && ball.hit(mouse); ball.hot(b); if (b) { spot = hot = null; canvasEl.style.cursor = 'pointer'; return; } }
   const h = grid && mouse && !drag && pick(mouse); spot = h && h.floor && walkable(h.floor) ? h.floor : null; if (spot && !flash) aim(spot);
   const near = focus?.kase; // close to an object, only what a click would open lights up
-  hot = !h ? null : h.eight ? 'eight' : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
+  hot = !h ? null : h.eight ? 'eight' : h.cookie ? 'cookie' : h.door ? 'door' : h.nook ? 'nook' : h.seat || h.photo || (h.art === near && (!(near?.sayings || near?.book) || sayings.item) ? null : h.art) || (h.kase === near ? null : h.kase) || null;
   if (near && !focus.art) shop.hot(h && h.kase === near ? shop.hit(...h.uv, near.hh / near.w) : null);
   canvasEl.style.cursor = !h ? 'grab' : h.art ? focus?.art === h.art && (h.art.sayings || h.art.book) ? 'pointer' : focus?.art === h.art ? 'zoom-out' : 'zoom-in' : h.kase || h.photo ? 'zoom-in' : 'pointer';
 }
 function click(e) {
   const h = grid && pick(e); if (!h) return; if (touring) stopTour(); $('hint').classList.add('off');
+  if (h.cookie) return $('pup').hidden ? meet() : bye();
   if (h.eight) return grab();
   if (h.door) return throughDoor();
   if (h.nook) return sit();
@@ -376,7 +393,7 @@ function click(e) {
   else { const f = walkable(h.floor) ? h.floor : pos(nearest(h.floor.x, h.floor.d)); go({ x: f.x, d: f.d, ball: ball.on }); aim(f); flash = 1; }
 }
 let photoAt = 0; // a tap that opens the photo also sends a click to the backdrop just after; ignore that one
-function openPhoto(a) { putBack(); auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
+function openPhoto(a) { putBack(); bye(); auto = null; photoAt = performance.now(); const img = photoBox.querySelector('img'); img.src = a.src; img.alt = photoBox.querySelector('figcaption').textContent; photoBox.hidden = false; $('artclose').focus(); }
 function closePhoto() { if (photoBox.hidden) return; photoBox.hidden = true; canvasEl.focus({ preventScroll: true }); }
 $('artclose').onclick = closePhoto; photoBox.onclick = e => { if (e.target === photoBox && performance.now() - photoAt > 500) closePhoto(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !photoBox.hidden) { e.stopImmediatePropagation(); closePhoto(); } }, true);
@@ -412,13 +429,13 @@ function update(dt) {
     } else if (a.yaw === undefined || Math.abs(off) < .006 && Math.abs(a.spin) < .03 && Math.abs(a.pitch - me.pitch) < .02) { sitAt = a.eye; auto = null; a.done?.(); }
   }
   { const near = auto ? !auto.path.length || auto.left < .9 : 0, want = auto ? near ? auto.eye : EYE : moving ? EYE : me.eye; if (auto && near) sitAt = auto.eye; me.eye += ((auto || moving ? want : sitAt) - me.eye) * (still ? 1 : 1 - Math.exp(-dt * 3)); if (moving && !auto) sitAt = EYE; } // sit down or stand up
-  turnStory(dt); moveBooks(dt); if (focus && !focus.held) lookAtCase(dt); else if (!focus && touring && (!auto || auto.left < 1) && places[tourAt].zoom) { cam.fov += (places[tourAt].zoom * baseFov / 62 - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 2.2)); unzoom = true; cam.updateProjectionMatrix(); } else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
+  turnStory(dt); moveBooks(dt); if (framing) lookAtCookie(dt); else if (!$('pup').hidden) {} else if (focus && !focus.held) lookAtCase(dt); else if (!focus && touring && (!auto || auto.left < 1) && places[tourAt].zoom) { cam.fov += (places[tourAt].zoom * baseFov / 62 - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 2.2)); unzoom = true; cam.updateProjectionMatrix(); } else if (!focus && unzoom) { cam.fov += (baseFov - cam.fov) * (still ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(cam.fov - baseFov) < .05) { cam.fov = baseFov; unzoom = false; } cam.updateProjectionMatrix(); }
   if (touring && !auto && dwell > 0 && (dwell -= dt) <= 0) { if (++tourAt < places.length) tourNext(); else { stopTour(); say('Welcome to Hadaya. Walk around as you like.'); } }
   moveDoor(dt);
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on, outOfReach); hand.update(dt); dog.update(dt);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt);
 }
 let last = 0;
 function frame(t) {

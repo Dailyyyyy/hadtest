@@ -18,7 +18,10 @@ const roundVertex = 'varying vec3 n, e; void main(){ vec4 p = modelViewMatrix * 
 const roundInner = 'uniform float on; void main(){ gl_FragColor = vec4(vec3(1., .9, .68) * on * .8, 1.); }';
 const roundOuter = 'varying vec3 n, e; uniform float on; void main(){ float r = 1. - abs(dot(normalize(n), normalize(e))); gl_FragColor = vec4(1., .8, .38, on * (.1 + .8 * r * r)); }';
 
-export function createGlow({ scene, S, still }) {
+// around Cookie: gold on the floor, and his own fur a little brighter
+const floorLight = 'varying vec2 q; uniform float on; void main(){ vec2 p = (q - .5) * vec2(.8, 1.05); float d = length(p / vec2(.17, .29)) - 1.; float a = d > 0. ? exp(-d * 3.2) : 1.; vec2 b = vec2(.4, .525) - abs(p); gl_FragColor = vec4(1., .82, .38, a * on * .9 * smoothstep(0., .1, min(b.x, b.y))); }';
+
+export function createGlow({ scene, S, still, dog }) {
   const list = [];
   function light(target, w, h, { arch = [0, 0], fill = 0, k = 1, geometry, size = [w + 2 * M, h + 2 * M], mid = [.5, .5], side = THREE.FrontSide, parts }) {
     const uniforms = { size: { value: new THREE.Vector2(...size) }, mid: { value: new THREE.Vector2(...mid) }, half_: { value: new THREE.Vector2(w / 2, h / 2) }, arch: { value: new THREE.Vector2(...arch) }, on: { value: 0 }, fill: { value: fill } };
@@ -43,6 +46,9 @@ export function createGlow({ scene, S, still }) {
 
   { const e = S.eight, ball = new THREE.Mesh(new THREE.SphereGeometry(e.s / 2, 40, 28)); ball.position.copy(V(...e.at)); scene.add(light('eight', 1, 1, { parts: [ball], k: .8 })); }
 
+  { const on = { value: 0 }, m = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.05), new THREE.ShaderMaterial({ uniforms: { on }, vertexShader, fragmentShader: floorLight, transparent: true, depthWrite: false, toneMapped: false })), o = new THREE.Group(), c = S.cookie;
+    m.rotation.x = -Math.PI / 2; m.position.z = -.04; m.renderOrder = -.5; o.add(m); o.position.copy(V(c.x, .01, c.d)); o.rotation.y = c.turn; o.visible = false; scene.add(o); list.push({ target: 'cookie', o, on, k: .8, also: v => dog.shine(v) }); }
+
   let t = 0;
   return {
     list, BEAT,
@@ -51,7 +57,7 @@ export function createGlow({ scene, S, still }) {
       t += dt; const s = .5 - .5 * Math.cos(t / BEAT * 2 * Math.PI), swell = quiet ? 0 : still ? .4 : .62 * s * s * (3 - 2 * s);
       for (const l of list) {
         const want = off(l.target) ? 0 : l.target === hot ? 1 : swell * l.k;
-        l.on.value = still ? want : l.on.value + (want - l.on.value) * (1 - Math.exp(-dt * 7)); l.o.visible = l.on.value > .004;
+        l.on.value = still ? want : l.on.value + (want - l.on.value) * (1 - Math.exp(-dt * 7)); l.o.visible = l.on.value > .004; l.also?.(l.on.value);
       }
     },
   };

@@ -29,7 +29,11 @@ export function createDog({ scene, renderer, cam, V, spot, mirror, still }) {
     shade.rotation.x = -Math.PI / 2; shade.position.set(q.x, .002, q.z); shade.renderOrder = -1; dog.group.add(shade); scene.add(dog.group); dog.group.updateMatrixWorld(true);
     if (mirror) twin = reflect(); dog.update(0, cam, renderer); dog.sort(cam, true); twin?.sort(); here = true;
   }
-  return { load, get here() { return here; }, get cookie() { return dog; },
+  // where a click on him lands: the distance along the ray, or nothing. A loose egg around his body, a little bigger from afar
+  const line = new THREE.Ray(), egg = new THREE.Vector3();
+  const hit = ray => { if (!here || !dog.group.visible) return 0; const far = ray.origin.distanceTo(dog.group.position); if (far > 5) return 0; const k = 1 + far * .06; line.copy(ray).applyMatrix4(m4.copy(dog.group.matrixWorld).invert()); line.origin.sub(egg.set(0, .1, -.03)); line.origin.divide(egg.set(.15 * k, .14 * k, .27 * k)); line.direction.divide(egg);
+    const a = line.direction.lengthSq(), b = line.origin.dot(line.direction), q = b * b - a * (line.origin.lengthSq() - 1); return q < 0 ? 0 : (-b - Math.sqrt(q)) / a; };
+  return { load, hit, get here() { return here; }, shine(v) { dog?.uniforms.tint.value.setRGB(1 + v * .9, 1 + v * .75, 1 + v * .45); }, get cookie() { return dog; },
     update(dt) {
       if (!here) return; t += dt; const p = dog.group.position; dog.group.visible = cam.position.distanceTo(p) < 9 && cam.position.z < 2.5; if (!dog.group.visible) return;
       box.copy(dog.mesh.geometry.boundingSphere).applyMatrix4(dog.mesh.matrixWorld); view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
