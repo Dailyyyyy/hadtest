@@ -8,13 +8,16 @@ def pic(n,p):
     p['name']=n
     if n[:2]=='bo' and p.get('crop'): a=crop(n,p); g=a.mean(-1,keepdims=True); return np.clip((g*.8+a*.2)*.8,0,255).astype(np.uint8)
     if p.get('crop'): return crop(n,p)
-    if p.get('sky'): return sky(n,p)
+    if p.get('sky'):
+        a=sky(n,p); return np.where((np.abs(a.astype(int)-np.array(SKY)).max(-1)<5)[...,None],a,finer(a,n,p))
     return plain(n,p)
 def crop(n,p):  # a straightened piece of one frame
     f,q=p['crop']; I=best(f); s=I.shape[0]/1280; q=np.float32(q)*s; w=max(np.linalg.norm(q[1]-q[0]),np.linalg.norm(q[2]-q[3])); h=max(np.linalg.norm(q[3]-q[0]),np.linalg.norm(q[2]-q[1]))
     w,h=int(w),int(h); a=cv2.warpPerspective(I,cv2.getPerspectiveTransform(q,np.float32([[0,0],[w,0],[w,h],[0,h]])),(w,h),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     if p.get('ring'):  # a round thing: what is seen goes round twice, without its shadow side and with soft joins
         f=a.astype('f'); c=cv2.GaussianBlur(f.mean(0,keepdims=True),(0,0),max(1,w*.12)); f=f*np.clip(c.mean(1,keepdims=True)/np.maximum(c,8),.6,1.8); o=max(3,int(w*.22)); t=np.linspace(0,1,o)[None,:,None]; k=f[:,:-o].copy(); k[:,:o]=f[:,:o]*t+f[:,-o:]*(1-t); a=np.clip(np.hstack([k,k]),0,255).astype(np.uint8)
+    if p.get('tile'):  # leaves: grown on from the one piece that was filmed
+        nx,ny=p['tile']; a=cv2.resize(a,(w//s_ ,h//s_),interpolation=cv2.INTER_AREA) if (s_:=max(1,w//380))>1 else a; h,w=a.shape[:2]; A=np.zeros((h*ny,w*nx//2,3),np.uint8); m=np.zeros(A.shape[:2],bool); A[:h,:w]=a; m[:h,:w]=1; a=np.clip(quilt(A,m,120,2600),0,255).astype(np.uint8)
     r=p.get('rep')
     if r: k=int(h/r); b=a[-k:]; a=np.vstack([b if j%2 else b[::-1] for j in range(int(np.ceil(r)))]) if 0 else a
     W,H=min(p['W'],int(a.shape[1]*1.3)),min(p['H'],int(a.shape[0]*1.3)); return cv2.resize(a,(max(16,W),max(16,H)),interpolation=cv2.INTER_AREA)
@@ -30,8 +33,26 @@ def plain(n,p):
     if p.get('like'): f='tex/'+p['like']+'.png'
     if not os.path.exists(f): return None
     a=cv2.imread(f); m=cv2.imread(f[:-4]+'.m.png',0) if os.path.exists(f[:-4]+'.m.png') else None
-    if m is not None and (m>0).any(): a=fill(a,m,p)
+    if m is not None and (m>0).any(): a,m=mend(a,m,p.get('like') or n); a=fill(a,m,p)
+    if p.get('like','')[:1]!='_' and n[0]!='_': a=finer(a,p.get('like') or n,p)
     return tone(a,n,p)
+MEND=json.load(open('mend.json')) if os.path.exists('mend.json') else {}
+def mend(a,m,n):  # what a motorbike or a stand hid goes on from the piece next to it: [where, from where (parts of the width and height), mirrored]
+    H,W=m.shape
+    for d,s,f,*o in MEND.get(n,[]):
+        x0,y0,x1,y1=[int(np.clip(v,0,1)*(H if i%2 else W)) for i,v in enumerate(d)]; a0,b0,a1,b1=[int(np.clip(v,0,1)*(H if i%2 else W)) for i,v in enumerate(s)]; t=a[b0:b1,a0:a1]
+        if o: b=cv2.imread('tex/'+o[0]+'.png'); h_,w_=b.shape[:2]; t=b[int(s[1]*h_):int(s[3]*h_),int(s[0]*w_):int(s[2]*w_)]; t=t if len(o)<2 else np.clip(t*np.float32(o[1]),0,255).astype(np.uint8)   # clean stone from another wall
+        if o and len(o)>2: c=o[2]; h_,w_=t.shape[:2]; A=np.zeros((h_*c[1],w_*c[0],3),np.uint8); q=np.zeros(A.shape[:2],bool); A[:h_,:w_]=t; q[:h_,:w_]=1; t=np.clip(quilt(A,q,min(h_,w_)*2//3,1500),0,255).astype(np.uint8)
+        t=t[:,::-1] if f else t; t=cv2.resize(t,(x1-x0,y1-y0),interpolation=cv2.INTER_CUBIC); w=np.zeros((H,W),'f'); w[y0:y1,x0:x1]=1; w=cv2.GaussianBlur(w,(0,0),2.5)*(w>0); w=np.where(m==0,(w>0)*1.,np.clip(w*2-.6,0,1))[...,None]; T=a.copy(); T[y0:y1,x0:x1]=t; a=np.clip(a*(1-w)+T*w,0,255).astype(np.uint8); m=m.copy(); m[y0:y1,x0:x1]=255
+    return a,m
+def finer(a,n,p):  # stone that was filmed only from afar gets its relief from stone that was filmed closely (detail.py)
+    import detail,hashlib
+    if n not in detail.KIND or os.environ.get('PLAIN'): return a
+    c='tex/'+n+'.d.png'; key=hashlib.md5(a.tobytes()+open(detail.__file__,'rb').read()).hexdigest()
+    if os.path.exists(c) and os.path.exists(c+'.key') and open(c+'.key').read()==key: return cv2.imread(c)
+    q=P[n]; V=q['V']; j=2 if q.get('floor') else 1; h=V[:,j].max()-V[:,j].min(); ppm=a.shape[0]/h
+    if q.get('ring') or q['f'] is None or abs(V[:,1].max()-V[:,1].min())<1e-6 and j==1: pass
+    a=detail.enrich(a,n,P,ppm); cv2.imwrite(c,a,[16,1]); open(c+'.key','w').write(key); return a
 def rest(A,m):  # whatever is still open: the colour around it
     w=m.astype('f'); G=[(cv2.GaussianBlur(A*w[...,None],(0,0),s_),cv2.GaussianBlur(w,(0,0),s_),e) for s_,e in ((4,1),(20,1e-2),(90,1e-4))]; g=sum(x*e for x,_,e in G)/(sum(y*e for _,y,e in G)[...,None]+1e-9); return np.where(m[...,None],A,g).astype('f')
 def quilt(a,m,B=150,rounds=500,bad=None):  # copies the best matching piece over each gap (from dev/street/finish.py)
@@ -93,7 +114,7 @@ def fill0(a,m,p):
     stone=p.get('floor') or p['zone'] not in 'et' and n not in('oT','oS')
     if stone and min(H,W)>=150:
         c='tex/'+n+'.q.png'; key=os.path.getmtime('tex/'+n+'.png')
-        if os.path.exists(c) and os.path.getmtime(c)>max(key,os.path.getmtime('model.py') if n[:2] in('fr','lg','gc') else 0) and cv2.imread(c).shape==a.shape and not p.get('sky'): return cv2.imread(c)
+        if os.path.exists(c) and os.path.getmtime(c)>max(key,os.path.getmtime('mend.json') if n in MEND else 0,os.path.getmtime('model.py') if n[:2] in('fr','lg','gc') else 0) and cv2.imread(c).shape==a.shape and not p.get('sky'): return cv2.imread(c)
         k=cv2.erode((m>0).astype(np.uint8),np.ones((5,5),np.uint8))>0; bad=None
         if p.get('floor'): v=cv2.GaussianBlur(a,(0,0),3).max(-1); bad=cv2.dilate(((v<np.median(v[k])*.62)|(v>240)).astype(np.uint8),np.ones((9,9)))>0
         elif not p.get('sky'): v=cv2.GaussianBlur(a,(0,0),5).max(-1); bad=cv2.dilate((v<np.median(v[k])*.5).astype(np.uint8),np.ones((9,9)))>0
@@ -209,6 +230,19 @@ def cut(V,T,F,u0,u1,v0,v1):  # the part of a mesh inside one tile of its picture
         if np.abs(q[:,3:].max(0)-q[:,3:].min(0)).min()<1e-6 and len(F)>1 and 0: continue
         oV.append(q[:,:3]);oT.append(q[:,3:]);oF+=[(n,n+i,n+i+1) for i in range(1,len(q)-1)];n+=len(q)
     return (np.vstack(oV),np.vstack(oT),np.array(oF)) if oF else (V,T,np.zeros((0,3),int))
+def near_together(pics,tiles):  # what stands close together goes on the same sheets: a phone loads only those near the visitor large (web/walk.js)
+    def mid(k):
+        n,i,j=k; w,h,X,Y=tiles[n]; q=P.get(n)
+        if not q or q.get('f') is None: return (0,0)
+        if len(X)==2 and len(Y)==2: v=q['V'].mean(0); return v[0],v[2]
+        p=q['f']((X[i]+X[i+1])/2/w,(Y[j]+Y[j+1])/2/h); return p[0],p[2]
+    A={k:a.shape[0]*a.shape[1] for k,a in pics.items()}; C={k:mid(k) for k in pics}; out={}; base=0; todo=[list(pics)]
+    while todo:
+        g=todo.pop()
+        if sum(A[k] for k in g)>SZ*SZ*.8 and len(g)>1:
+            c=np.array([C[k] for k in g]); ax=int(np.ptp(c[:,1])>np.ptp(c[:,0])); g=[g[i] for i in np.argsort(c[:,ax],kind='stable')]; s=np.cumsum([A[k] for k in g]); i=int(np.clip(np.searchsorted(s,s[-1]/2)+1,1,len(g)-1)); todo+=[g[:i],g[i:]]; continue
+        at=dict(shelf([(k,pics[k].shape[1],pics[k].shape[0]) for k in g])); m=max(v[0] for v in at.values())+1; out.update({k:(v[0]+base,v[1],v[2]) for k,v in at.items()}); base+=m
+    return out
 def zone(z):
     N=[n for n,p in P.items() if p['zone']==z and not p.get('ghost') and not p.get('flat') and not p.get('occ') and n[0]!='_']; pics={}; key={}
     for n in N: q=P[n].get('like'); key[n]=q if q and (q[0]=='_' or q in N) else n
@@ -222,7 +256,7 @@ def zone(z):
         h,w=a.shape[:2]; nx,ny=-(-w//TW),-(-h//TW); A=cv2.copyMakeBorder(a,PAD,PAD,PAD,PAD,cv2.BORDER_REPLICATE); X=np.linspace(0,w,nx+1).astype(int); Y=np.linspace(0,h,ny+1).astype(int); tiles[n]=(w,h,X,Y)
         for i in range(nx):
             for j in range(ny): pics[(n,i,j)]=A[Y[j]:Y[j+1]+2*PAD,X[i]:X[i+1]+2*PAD]
-    items=[(n,a.shape[1],a.shape[0]) for n,a in pics.items()]; at=dict(shelf(items)); ns=max([v[0] for v in at.values()],default=-1)+1; SH=[np.zeros((SZ,SZ,3),np.uint8)+110 for _ in range(ns)]; M=[dict(p=[],u=[],i=[],s=[],n=0) for _ in range(ns)]
+    at=near_together(pics,tiles); ns=max([v[0] for v in at.values()],default=-1)+1; SH=[np.zeros((SZ,SZ,3),np.uint8)+110 for _ in range(ns)]; M=[dict(p=[],u=[],i=[],s=[],n=0) for _ in range(ns)]
     for n,(s,x,y) in at.items(): a=pics[n]; h,w=a.shape[:2]; SH[s][y:y+h,x:x+w]=a
     for n in N:
         if key[n] not in tiles: continue
@@ -234,7 +268,9 @@ def zone(z):
                 s,x,y=at[(key[n],a,b)]; m=M[s]; m['p'].append(V); m['u'].append(np.c_[(x+PAD+np.clip(T[:,0]*w-X[a],.5,X[a+1]-X[a]-.5))/SZ,1-(y+PAD+np.clip(T[:,1]*h-Y[b],.5,Y[b+1]-Y[b]-.5))/SZ]); m['i'].append(F+m['n']); m['n']+=len(V); m['s'].append(np.full(len(V),rough(n,p),int))
     J=[]
     for s in range(ns):
-        used=max(y+pics[n].shape[0] for n,(q,x,y) in at.items() if q==s); H=SZ if used>SZ//2 else SZ//2 if used>SZ//4 else SZ//4; cv2.imwrite(f'{out}/{z}{s}.{EXT}',SH[s][:H],[64,int(os.environ.get('JQ','80'))] if EXT=='webp' else [1,int(os.environ.get('JQ','80')),cv2.IMWRITE_JPEG_PROGRESSIVE,1]); m=M[s]; u=np.vstack(m['u']); u[:,1]=1-(1-u[:,1])*SZ/H; J.append(dict(t=f'{z}{s}.{EXT}',s=np.concatenate(m['s']).tolist(),p=np.round(np.vstack(m['p'])*1000).astype(int).ravel().tolist(),u=np.round(u*8192).astype(int).ravel().tolist(),i=np.vstack(m['i']).ravel().tolist()))
+        used=max(y+pics[n].shape[0] for n,(q,x,y) in at.items() if q==s); H=min(SZ,-(-used//128)*128); cv2.imwrite(f'{out}/{z}{s}.{EXT}',SH[s][:H],[64,int(os.environ.get('JQ','80'))] if EXT=='webp' else [1,int(os.environ.get('JQ','80')),cv2.IMWRITE_JPEG_PROGRESSIVE,1]); m=M[s]; u=np.vstack(m['u']); u[:,1]=1-(1-u[:,1])*SZ/H; J.append(dict(t=f'{z}{s}.{EXT}',s=np.concatenate(m['s']).tolist(),p=np.round(np.vstack(m['p'])*1000).astype(int).ravel().tolist(),u=np.round(u*8192).astype(int).ravel().tolist(),i=np.vstack(m['i']).ravel().tolist()))
+    for q in glob.glob(f'{out}/{z}[0-9]*.{EXT}'):
+        if int(os.path.basename(q)[len(z):-len(EXT)-1])>=ns: os.remove(q)   # sheets of an earlier, longer set
     f=flat(z)
     if f['n']: J.append(dict(p=np.round(np.vstack(f['p'])*1000).astype(int).ravel().tolist(),c=np.round(np.vstack(f['c'])).astype(int).ravel().tolist(),i=np.concatenate(f['i']).tolist()))
     r=rails(z); J+=[r] if r else []; r=boards(z); J+=[r] if r else []

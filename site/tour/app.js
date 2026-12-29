@@ -453,7 +453,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  scene.background.setHex(me.lv && me.x < 3 && me.x > -15.5 ? 0x4a4238 : 0xc3d2e4); S.root.visible = !me.lv; S.cardo.visible = !me.lv && me.d > -2 && me.x > -6; for (const o of S.ends) o.visible = !me.lv && outside(); walk?.update(me, z => !!me.lv || !z.lv && outside() && (me.d < -5 || me.x < -6.5 || me.x > 5.5 || z.d1 < -2), auto?.path.length ? [auto.path[auto.path.length - 1]] : []); cam.position.copy(V(me.x, y + rise(), me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt); closer?.update(me);
+  scene.background.setHex(me.lv && me.x < 3 && me.x > -15.5 ? 0x4a4238 : 0xc3d2e4); S.root.visible = !me.lv; S.cardo.visible = !me.lv && me.d > -2 && me.x > -6; for (const o of S.ends) o.visible = !me.lv && outside(); walk?.update(me, z => !!me.lv || (!z.lv || me.x > 5.4) && outside() && (me.d < -5 || me.x < -6.5 || me.x > 5.5 || z.d1 < -2), auto?.path.length ? [auto.path[auto.path.length - 1]] : []); cam.position.copy(V(me.x, y + rise(), me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on || !$('pup').hidden, outOfReach); hand.update(dt); dog.update(dt); closer?.update(me);
 }
 let closer = null;
 const outside = () => me.d < 0 || me.x < -6.5 || me.x > 5.5;
