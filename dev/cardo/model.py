@@ -152,7 +152,7 @@ planter('pp',[(17.47,-8.56),(19.38,-8.4),(19.42,-9.9),(17.51,-9.98)],-.42,.08,.3
 cyl('pt',18.3,-9.42,6.6,-.05,.31,.34,ppm=120,nu=16,crop=('f160',[(340,0),(443,0),(397,690),(303,690)]),rep=1.6)
 ZONE[0]='s2'
 planter('tp',[(27.7,-7.76),(29.45,-7.54),(29.5,-9.1),(27.75,-9.24)],-.6,-.02,.3)
-cyl('tt',lambda h:float(np.interp(h,[-.1,.6,1.2,1.9],[28.55,28.5,28.6,28.5])),-8.45,1.9,-.15,.15,.21,ppm=130,nu=14,crop=('f212',[(457,335),(498,335),(522,735),(482,735)]))
+cyl('tt',lambda h:float(np.interp(h,[-.1,.6,1.2,1.9],[28.55,28.5,28.6,28.5])),-8.45,1.9,-.15,.15,.21,ppm=130,nu=14,crop=('f212',[(487,600),(534,600),(537,722),(482,722)]),rep=.7)
 box('kb',23.1,23.84,-11.7,-11.35,-.5,.42,110,far=9)
 # what stands in the way in the videos and stays out of the model
 occ('moto',24.6,27.4,-10.3,-9.3,-.6,1.15); occ('bikeA',6.0,8.1,-5.15,-4.62,-.3,.8); occ('bikeB',12.6,14.6,-4.75,-4.2,-.4,.75); occ('bikeC',22.3,24.0,-4.25,-3.6,-.5,.7); occ('bikeG',35.2,37.4,-4.35,-3.6,-.65,.5); occ('bikeH',39,41,-4.0,-3.35,-.7,.45)
@@ -366,3 +366,7 @@ SC={'gs1':1.25,'gs2':1.25,'gc1':1.25,'gc2':1.25}
 for n,p in P.items(): # finer pictures than first planned: there is room
     if p.get('flat') or p.get('rail') or n in SC or n[0]=='_': continue
     k=1.25 if p['W']*p['H']<3e6 else 1; p['W']=int(p['W']*k); p['H']=int(p['H']*k)
+import json,os
+PP=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'pp.json'))) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),'pp.json')) else {}
+for n,k in PP.items(): # still finer where the fused frames (fuse.py) show more
+    if n in P and n not in('oS','ln1e'): P[n]['W']=int(P[n]['W']*k); P[n]['H']=int(P[n]['H']*k); P[n]['pp']=k

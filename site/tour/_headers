@@ -4,7 +4,7 @@
   Cache-Control: public, max-age=604800
 /book/art/*
   Cache-Control: public, max-age=604800
-/walk/*.jpg
-  Cache-Control: public, max-age=86400
+/walk/*
+  Cache-Control: public, max-age=300
 /*
   X-Robots-Tag: noindex, nofollow

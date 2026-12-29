@@ -58,5 +58,5 @@ def z1(x,d):
 gr=[dict(x0=X0,d0=D0,c=C,w=w,h=h,z=[int(round(f(x,d)*1000))+40 for d in ds for x in xs]) for f in (z0,z1)]
 zo=[]
 for z in sorted(R):
-    v=np.vstack([p['V'] for n,p in P.items() if p['zone']==z and not p.get('occ') and n[0]!='_' and not p.get('sky') and not p.get('flat')]); b=np.array([v[:,0].min(),v[:,0].max(),v[:,2].min(),v[:,2].max()]); zo.append(dict(id=z,**({'lv':1} if z in 'et' else {}),box=[round(float(q),1) for q in b]))
+    v=np.vstack([p['V'] for n,p in P.items() if p['zone']==z and not p.get('occ') and n[0]!='_' and not p.get('sky') and not p.get('flat')]); b=np.array([v[:,0].min(),v[:,0].max(),v[:,2].min(),v[:,2].max()]); zo.append(dict(id=z,**({'lv':1} if z in 'et' else {}),**({'on':0 if z[0] in 'sl' else 1} if z!='g' else {}),box=[round(float(q),1) for q in b]))
 json.dump(dict(zones=zo,area=dict(x0=-66.8,d0=-20.4,c=.1,w=1216,h=368),ground=gr,join=[2.2,3.2],see=95,reach=45,keep=9,solids=[[q['s']+['low'] if isinstance(q,dict) else q for q in L] for L in (L0,L1)],gates=gates),open(sys.argv[1]+'/walk.json','w'),separators=(',',':')); print(len(L0),len(L1),zo)

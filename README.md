@@ -21,7 +21,7 @@ then visit http://localhost:8000. Opening `index.html` directly from disk does n
 - `web/lib`: three.js (MIT licence, included)
 - `dev`: lighting and test tools, which need Node with Playwright, ffmpeg, and Python with numpy. `dev/bvh.module.js` is three-mesh-bvh by Garrett Johnson (MIT)
 - `dev/textures`: the scripts that cut the textures out of the video and photos, kept for reference. The originals are not in this repository
-- `dev/cardo`: the scripts that made `web/walk` from the street videos: `model.py` the measured surfaces, `paint.py` their pictures from the video frames, `pack.py` and `nav.py` the files for the page. The videos are not in this repository
+- `dev/cardo`: the scripts that made `web/walk` from the street videos: `model.py` the measured surfaces, `fuse.py` sharper frames (each one made from its neighbours in the video), `paint.py` the surfaces' pictures from them, `grain.py` the fine grain of the stone up close, `pack.py` and `nav.py` the files for the page. The videos are not in this repository
 
 ## Changing the room
 
