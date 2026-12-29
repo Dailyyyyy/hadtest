@@ -8,6 +8,7 @@ import { STORY } from './sayings.js';
 import { createBook } from './book.js';
 import { createGlow } from './glow.js';
 import { createHand } from './hand.js';
+import { createDog } from './dog.js';
 import { curve, gaze as along, ease, pace, near as wrap } from './stroll.js';
 
 const $ = id => document.getElementById(id), canvasEl = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +29,7 @@ const cam = new THREE.PerspectiveCamera(65, 1, .04, 60); cam.rotation.order = 'Y
 const hand = createHand({ renderer, cam, still }), ball = hand.ball;
 const draw = () => { renderer.render(scene, cam); hand.render(); };
 const S = buildStudio({ loadTex: u => loader.load(u) });
-scene.add(S.root); ball.put(scene, S.eight, V);
+scene.add(S.root); ball.put(scene, S.eight, V); const dog = createDog({ scene, renderer, cam, V, spot: S.cookie, mirror: S.mirror, still });
 const light = fetch('light.json').then(r => r.ok ? r.json() : null).then(j => j && Uint8Array.from(atob(j.rgb), c => c.charCodeAt(0))).catch(() => null);
 
 // ---------- state ----------
@@ -417,7 +418,7 @@ function update(dt) {
   if (focus?.art && !sayings.isOpen && linger < LINGER && (linger += dt) >= LINGER) sayings.main();
   if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on');
   bob += moving * dt * 7.2; const y = me.eye + (still ? 0 : Math.sin(bob) * .008 * moving);
-  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on, outOfReach); hand.update(dt);
+  S.cardo.visible = me.d > -2; for (const o of S.ends) o.visible = me.d < 0 && me.x < 9; cam.position.copy(V(me.x, y, me.d)); cam.rotation.set(me.pitch, -me.yaw, 0); overlay(); glowArrow(dt); glow.update(dt, drag ? null : over || hot, !!focus || ball.on, outOfReach); hand.update(dt); dog.update(dt);
 }
 let last = 0;
 function frame(t) {
@@ -429,5 +430,6 @@ function frame(t) {
 const [bytes] = await Promise.all([light, texReady]);
 applyLight(S.root, bytes); S.books.settle(); S.east.settle(); mergeStatic(S.root, [S.door.group, S.story, S.east]); buildGrid(); mark(places[0]);
 $('load').hidden = true; document.body.classList.add('ready');
-window.studio = { sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
+setTimeout(() => dog.load().catch(() => {}), 1200); // the room comes first
+window.studio = { dog, cam, sitDown, get seat() { return seat; }, glow, arrow, sayings, viewArt, get focus() { return focus; }, shop, me, S, go, places, update, pick, get auto() { return auto; }, render: draw, ball, book, info: renderer.info, grid: () => grid, nearest, pos };
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
