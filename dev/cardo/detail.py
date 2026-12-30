@@ -3,7 +3,7 @@
 import cv2,numpy as np,os
 SRC=dict(old=['on1','on3','ow2','ob2','oa1','an1'],pave=['og1','og2','tg','gs','lg1','eg2'],cut=['n1','n2','raf','w3','ls1','w2'],cast=['tb','td','oe','os1'])   # rough old walls, paving, dressed stone, cast walls
 KIND={}
-for k,N in dict(old='an1 an2 co0 co1 co2 co3 co4 co5 co6 co7 co8 co9 oa1 oa2 on3 ow1 ow2 or2T gp oc0s oc0 oc1s oc2s oc3s oc4s oc5s',pave='gc1 gc2 gp1 gp2 gp0 gs1 gs2 gG gg gt lg1 lg2 og1 og2 tg eg gal lu0 lu1 lu2 lgg',cut='hw1 gF ln1e on2 on5 pl0 pl1 pl2 pl3 pl4 pl5 pl6 pr0 pr1 frA frB frC frD frE frF frG frH ln1 ls1 ls2 gK gL gW gM gR w1 w7 w8 gc gq muR p0r p6w pi0 pi1 pi2 pi3 pi4 pi5 pi6',cast='os1 os2 pa3 ta tb tc td tw oe hr2').items():
+for k,N in dict(old='an1 an2 oa1 oa2 on3 ow1 ow2 or2T gp oc0s oc0 oc1s oc2s oc3s oc4s oc5s',pave='gc1 gc2 gp1 gp2 gp0 gs1 gs2 gG gg gt lg1 lg2 og1 og2 tg eg gal lu0 lu1 lu2 lgg',cut='hw1 gF ln1e on2 on5 pl0 pl1 pl2 pl3 pl4 pl5 pl6 pr0 pr1 frA frB frC frD frE frF frG frH ln1 ls1 ls2 gK gL gW gM gR w1 w7 w8 gc gq muR p0r p6w pi0 pi1 pi2 pi3 pi4 pi5 pi6',cast='os1 os2 pa3 ta tb tc td tw oe hr2').items():
     for n in N.split(): KIND[n]=k
 B,ST,S0=32,16,4.0
 G=lambda a,s:cv2.GaussianBlur(a,(0,0),s)

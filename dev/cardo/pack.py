@@ -230,13 +230,14 @@ def cut(V,T,F,u0,u1,v0,v1):  # the part of a mesh inside one tile of its picture
         if np.abs(q[:,3:].max(0)-q[:,3:].min(0)).min()<1e-6 and len(F)>1 and 0: continue
         oV.append(q[:,:3]);oT.append(q[:,3:]);oF+=[(n,n+i,n+i+1) for i in range(1,len(q)-1)];n+=len(q)
     return (np.vstack(oV),np.vstack(oT),np.array(oF)) if oF else (V,T,np.zeros((0,3),int))
+def pillar(n): return n[:2] in ('co','oc') and n[2:3].isdigit()
 def near_together(pics,tiles):  # what stands close together goes on the same sheets: a phone loads only those near the visitor large (web/walk.js)
     def mid(k):
         n,i,j=k; w,h,X,Y=tiles[n]; q=P.get(n)
         if not q or q.get('f') is None: return (0,0)
         if len(X)==2 and len(Y)==2: v=q['V'].mean(0); return v[0],v[2]
         p=q['f']((X[i]+X[i+1])/2/w,(Y[j]+Y[j+1])/2/h); return p[0],p[2]
-    A={k:a.shape[0]*a.shape[1] for k,a in pics.items()}; C={k:mid(k) for k in pics}; out={}; base=0; todo=[list(pics)]
+    A={k:a.shape[0]*a.shape[1] for k,a in pics.items()}; C={k:mid(k) for k in pics}; out={}; base=0; todo=[g for g in ([k for k in pics if pillar(k[0])],[k for k in pics if not pillar(k[0])]) if g]   # the columns on sheets of their own, large at any distance
     while todo:
         g=todo.pop()
         if sum(A[k] for k in g)>SZ*SZ*.8 and len(g)>1:
@@ -268,7 +269,7 @@ def zone(z):
                 s,x,y=at[(key[n],a,b)]; m=M[s]; m['p'].append(V); m['u'].append(np.c_[(x+PAD+np.clip(T[:,0]*w-X[a],.5,X[a+1]-X[a]-.5))/SZ,1-(y+PAD+np.clip(T[:,1]*h-Y[b],.5,Y[b+1]-Y[b]-.5))/SZ]); m['i'].append(F+m['n']); m['n']+=len(V); m['s'].append(np.full(len(V),rough(n,p),int))
     J=[]
     for s in range(ns):
-        used=max(y+pics[n].shape[0] for n,(q,x,y) in at.items() if q==s); H=min(SZ,-(-used//128)*128); cv2.imwrite(f'{out}/{z}{s}.{EXT}',SH[s][:H],[64,int(os.environ.get('JQ','80'))] if EXT=='webp' else [1,int(os.environ.get('JQ','80')),cv2.IMWRITE_JPEG_PROGRESSIVE,1]); m=M[s]; u=np.vstack(m['u']); u[:,1]=1-(1-u[:,1])*SZ/H; J.append(dict(t=f'{z}{s}.{EXT}',s=np.concatenate(m['s']).tolist(),p=np.round(np.vstack(m['p'])*1000).astype(int).ravel().tolist(),u=np.round(u*8192).astype(int).ravel().tolist(),i=np.vstack(m['i']).ravel().tolist()))
+        used=max(y+pics[n].shape[0] for n,(q,x,y) in at.items() if q==s); H=min(SZ,-(-used//128)*128); cv2.imwrite(f'{out}/{z}{s}.{EXT}',SH[s][:H],[64,int(os.environ.get('JQ','80'))] if EXT=='webp' else [1,int(os.environ.get('JQ','80')),cv2.IMWRITE_JPEG_PROGRESSIVE,1]); m=M[s]; u=np.vstack(m['u']); u[:,1]=1-(1-u[:,1])*SZ/H; J.append(dict(**({'k':1} if any(v[0]==s and pillar(k[0]) for k,v in at.items()) else {}),t=f'{z}{s}.{EXT}',s=np.concatenate(m['s']).tolist(),p=np.round(np.vstack(m['p'])*1000).astype(int).ravel().tolist(),u=np.round(u*8192).astype(int).ravel().tolist(),i=np.vstack(m['i']).ravel().tolist()))
     for q in glob.glob(f'{out}/{z}[0-9]*.{EXT}'):
         if int(os.path.basename(q)[len(z):-len(EXT)-1])>=ns: os.remove(q)   # sheets of an earlier, longer set
     f=flat(z)
